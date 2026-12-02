@@ -116,3 +116,5 @@ class PageTests(TestCase):
         self.assertIn('class="hl-col high"', page)
         self.assertLess(page.index('class="hl-col high"'), page.index('class="hl-col low"'))  # high left, low right
         self.assertIn("Occurrences in the window", page)
+        self.assertNotIn("Daily highs (DH)", page)  # 24h is one window like today / previous day: no per-day tables
+        self.assertLess(page.index("Today so far</a>"), page.index("Last 24 hours</a>"))  # today left of 24h

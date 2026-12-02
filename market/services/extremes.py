@@ -27,7 +27,7 @@ from django.core.cache import cache
 
 from ..exchanges import public
 
-MODES = {"24h": "Last 24 hours", "today": "Today so far", "pd": "Previous day (PDH / PDL)", "range": "Calendar dates"}
+MODES = {"today": "Today so far", "24h": "Last 24 hours", "pd": "Previous day (PDH / PDL)", "range": "Calendar dates"}
 TIMEFRAMES = ("15m", "30m", "1h", "4h")
 DEFAULT_MODE, DEFAULT_TF = "24h", "15m"
 MAX_RANGE_DAYS = 31
@@ -172,6 +172,8 @@ def analyse(exchange: str, base: str, quote: str, mode: str = DEFAULT_MODE, time
     last = allbars[-1]["close"]
     hi, lo = _side(inside, after, "high", width, last), _side(inside, after, "low", width, last)
     days, hours = _per_day(inside)
+    if mode != "range":  # 24h / today / previous day are one window: a 24h window's two partial days are not daily highs / lows
+        days = []
     _clusters(days, width)
     out.update(
         bars=len(inside), last=last, high=hi, low=lo,
