@@ -503,4 +503,57 @@ def scanner_page(request):
             ctx["bars_json"] = json.dumps(r["bars"])
             ctx["bands_json"] = json.dumps([{"lower": h["lower"], "upper": h["upper"], "title": f"#{i}"}
                                             for i, h in enumerate(r["hotspots"], 1)])
+        ctx.update(_highs_lows(request, exchange, symbol, quote))
     return render(request, "market/scanner.html", ctx)
+
+
+def _highs_lows(request, exchange: str, symbol: str, quote: str) -> dict:
+    """The Scanner's split view: the window's low (left) and high (right), when they happened and the visits."""
+    from datetime import date as date_cls
+
+    from .services import extremes
+
+    def day(name):
+        try:
+            return date_cls.fromisoformat(request.GET.get(name) or "")
+        except ValueError:
+            return None
+
+    mode = request.GET.get("hl") if request.GET.get("hl") in extremes.MODES else extremes.DEFAULT_MODE
+    tf = request.GET.get("tf") if request.GET.get("tf") in extremes.TIMEFRAMES else extremes.DEFAULT_TF
+    try:
+        zw = min(max(float(request.GET.get("hlw") or 1.0), 0.05), 5.0)
+    except ValueError:
+        zw = 1.0
+    start, end = day("from"), day("to")
+    last = request.GET.get("last")
+    if mode == "range" and last and last.isdigit():  # quick links: the last N days, today included
+        today = timezone.now().astimezone(extremes.tz()).date()
+        start, end = today - timedelta(days=min(int(last), extremes.MAX_RANGE_DAYS) - 1), today
+    ctx = {"hl_mode": mode, "hl_last": last if mode == "range" else "", "hl_tf": tf, "hl_width": zw, "hl_modes": list(extremes.MODES.items()),
+           "hl_tfs": extremes.TIMEFRAMES, "hl_from": start, "hl_to": end, "hl": None, "hl_error": "",
+           "hl_max_days": extremes.MAX_RANGE_DAYS}
+    try:
+        hl = extremes.analyse(exchange, symbol, quote, mode, tf, zw, start, end)
+    except ValueError as exc:
+        ctx["hl_error"] = str(exc)
+        return ctx
+    except ExchangeError as exc:
+        ctx["hl_error"] = f"Highs and lows: {exc}"
+        return ctx
+    ctx["hl"] = hl
+    if hl.get("bars"):
+        ctx["hl_lines_json"] = json.dumps(hl["lines"])
+        ctx["hl_sides"] = [("high", hl["high"]), ("low", hl["low"])]  # left: high, right: low
+        if hl.get("days"):
+            ctx["hl_dh"] = sorted(hl["days"], key=lambda d: d["high"])  # ascending, like the DH / DL tables
+            ctx["hl_dl"] = sorted(hl["days"], key=lambda d: d["low"])
+            ctx["hl_clusters"] = [("high", ctx["hl_dh"]), ("low", ctx["hl_dl"])]
+        if mode == "range":
+            ctx["hl_from"], ctx["hl_to"] = hl["start"].date(), (hl["end"] - timedelta(seconds=1)).date()
+        hours = hl.get("hours")
+        if hours:
+            top = max(max(hours["high"]), max(hours["low"]), 1)
+            ctx["hl_hours"] = [{"h": h, "high": hours["high"][h], "low": hours["low"][h],
+                                "hp": hours["high"][h] / top * 100, "lp": hours["low"][h] / top * 100} for h in range(24)]
+    return ctx

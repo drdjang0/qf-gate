@@ -1,0 +1,129 @@
+{% load market_extras %}{% if symbol %}
+<div class="card" id="highs-lows">
+  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:baseline">
+    <h3 style="margin:0">Highs &amp; lows</h3>
+    {% if hl.bars %}<span class="muted">{{ hl.label }} · {{ hl.timeframe }} candles · times in {{ hl.tz }}</span>{% endif %}
+  </div>
+  <form method="get" class="bar hl-form{% if hl_mode == 'range' %} is-range{% endif %}" style="margin-top:10px" action="#highs-lows">
+    <input type="hidden" name="symbol" value="{{ symbol }}"><input type="hidden" name="quote" value="{{ quote }}">
+    <input type="hidden" name="exchange" value="{{ exchange }}"><input type="hidden" name="days" value="{{ days }}">
+    <input type="hidden" name="width" value="{{ width }}">
+    <p><label>Window</label><select name="hl" onchange="this.form.classList.toggle('is-range', this.value === 'range')">
+      {% for k, label in hl_modes %}<option value="{{ k }}"{% if k == hl_mode %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></p>
+    <p class="range-only"><label>From</label><input type="date" name="from" value="{{ hl_from|date:'Y-m-d' }}"></p>
+    <p class="range-only"><label>To</label><input type="date" name="to" value="{{ hl_to|date:'Y-m-d' }}"></p>
+    <p><label>Timeframe</label><select name="tf">{% for t in hl_tfs %}<option value="{{ t }}"{% if t == hl_tf %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></p>
+    <p><label title="A candle within this % of the high / low counts as a visit">Zone ±%</label><input type="number" name="hlw" value="{{ hl_width }}" min="0.05" max="5" step="0.05" style="width:80px"></p>
+    <p><button class="btn primary">Show</button></p>
+  </form>
+  <div class="seg" style="margin-top:8px">
+    {% for k, label in hl_modes %}{% if k != 'range' %}<a href="?symbol={{ symbol }}&quote={{ quote }}&exchange={{ exchange }}&days={{ days }}&width={{ width }}&hl={{ k }}&tf={{ hl_tf }}&hlw={{ hl_width }}#highs-lows"{% if k == hl_mode %} class="active"{% endif %}>{{ label }}</a>{% endif %}{% endfor %}
+    <a href="?symbol={{ symbol }}&quote={{ quote }}&exchange={{ exchange }}&days={{ days }}&width={{ width }}&hl=range&last=7&tf=1h&hlw={{ hl_width }}#highs-lows"{% if hl_last == '7' %} class="active"{% endif %}>Last 7 days</a>
+    <a href="?symbol={{ symbol }}&quote={{ quote }}&exchange={{ exchange }}&days={{ days }}&width={{ width }}&hl=range&last=14&tf=1h&hlw={{ hl_width }}#highs-lows"{% if hl_last == '14' %} class="active"{% endif %}>Last 14 days</a>
+    <a href="?symbol={{ symbol }}&quote={{ quote }}&exchange={{ exchange }}&days={{ days }}&width={{ width }}&hl=range&last=30&tf=1h&hlw={{ hl_width }}#highs-lows"{% if hl_last == '30' %} class="active"{% endif %}>Last 30 days</a>
+  </div>
+  {% if hl_error %}<p class="err">{{ hl_error }}</p>{% endif %}
+
+  {% if hl and not hl.bars %}
+    <p class="warn">No {{ hl.timeframe }} candles for this window on this exchange{% if hl_mode == 'range' %} (exchanges only keep a limited number of small candles: try a bigger timeframe for older dates){% endif %}.</p>
+  {% elif hl.bars %}
+  <p style="margin:10px 0 0">Range <b>{{ hl.range_pct|floatformat:2 }}%</b> · price now <b class="mono">{{ hl.last|fprice }}</b>, at
+    <b>{{ hl.pos_pct|floatformat:0 }}%</b> of the range (0 = at the low, 100 = at the high) ·
+    the {% if hl.high_first %}<span class="up">high</span> came first, then the <span class="down">low</span>{% else %}<span class="down">low</span> came first, then the <span class="up">high</span>{% endif %}.</p>
+
+  {% if hl_dh %}
+  <div class="hl-split">
+    {% for side, rows in hl_clusters %}
+    <section class="hl-col {{ side }}">
+      <h4 class="{% if side == 'high' %}up{% else %}down{% endif %}">Daily {{ side }}s ({% if side == 'high' %}DH{% else %}DL{% endif %})</h4>
+      <div class="scroll"><table class="dhl {{ side }}">
+        <thead><tr><th class="num" data-k="0" title="0 = the latest day">#</th><th data-k="1">Date</th>
+          <th class="num sorted" data-k="2" data-dir="asc">↑ {% if side == 'high' %}DH{% else %}DL{% endif %}</th><th data-k="3">Cluster range</th>
+          <th class="num" data-k="4" title="Days of the window whose high / low fell inside the cluster">Occurrences</th></tr></thead>
+        <tbody>{% for d in rows %}<tr>
+          <td class="num muted" data-v="{{ d.ago }}">{{ d.ago }}</td><td class="mono" data-v="{{ d.date|date:'Y-m-d' }}">{{ d.date|date:"Y-m-d" }}</td>
+          {% if side == 'high' %}<td class="num mono v" data-v="{{ d.high }}">{{ d.high|fprice }}</td><td class="mono v" data-v="{{ d.high_lo }}">{{ d.high_lo|fprice }} – {{ d.high_hi|fprice }}</td><td class="num v" data-v="{{ d.high_occ }}">{{ d.high_occ }}</td>
+          {% else %}<td class="num mono v" data-v="{{ d.low }}">{{ d.low|fprice }}</td><td class="mono v" data-v="{{ d.low_lo }}">{{ d.low_lo|fprice }} – {{ d.low_hi|fprice }}</td><td class="num v" data-v="{{ d.low_occ }}">{{ d.low_occ }}</td>{% endif %}
+        </tr>{% endfor %}</tbody>
+      </table></div>
+    </section>
+    {% endfor %}
+  </div>
+  <p class="muted" style="font-size:12px;margin:6px 0 0">Each row is one day of the window: its high (DH) or low (DL), the cluster ±{{ hl.width_pct }}% around it,
+    and <b>Occurrences</b> = how many days of the window made their high (DH) / low (DL) inside that cluster, the day itself included:
+    the higher, the more often price turned at that level. Click a column to sort.</p>
+  {% endif %}
+
+  <div class="hl-split">
+    {% for side, s in hl_sides %}
+    <section class="hl-col {{ side }}">
+      <h4 class="{% if side == 'high' %}up{% else %}down{% endif %}">{% if side == 'high' %}High{% if hl_mode == 'pd' %} (PDH){% endif %}{% else %}Low{% if hl_mode == 'pd' %} (PDL){% endif %}{% endif %}</h4>
+      <div class="hl-big mono">{{ s.level|fprice }}</div>
+      <div class="muted" style="font-size:13px">made at <b class="mono">{{ s.when|date:"Y-m-d H:i" }}</b> ({{ hl.timeframe }} candle) ·
+        {% if s.dist_pct > 0 %}+{% endif %}{{ s.dist_pct|floatformat:2 }}% from now</div>
+      <div class="grid" style="margin-top:10px;grid-template-columns:repeat(auto-fit, minmax(110px, 1fr))">
+        <div class="stat"><span class="muted">Visits</span><b>{{ s.visit_count }}</b><span class="muted" style="font-size:11px">times price came within ±{{ hl.width_pct }}%</span></div>
+        <div class="stat"><span class="muted">Candles in zone</span><b>{{ s.bars_in_zone }}</b><span class="muted" style="font-size:11px">of {{ hl.bars }}</span></div>
+        {% if s.status %}<div class="stat"><span class="muted">Since then</span><b style="font-size:15px" class="{% if s.status == 'broken' %}warn{% endif %}">{{ s.status }}</b>
+          <span class="muted" style="font-size:11px">{% if s.broke_at %}at {{ s.broke_at|date:"m-d H:i" }}{% else %}{{ s.after_count }} return(s) in {{ hl.after_bars }} candles{% endif %}</span></div>{% endif %}
+      </div>
+      <div class="muted mono" style="font-size:12px;margin-top:6px">Zone {{ s.lower|fprice }} – {{ s.upper|fprice }}</div>
+
+      <div class="sub">Occurrences in the window</div>
+      <div class="scroll"><table>
+        <thead><tr><th>From</th><th>To</th><th class="num">Candles</th><th class="num">{% if side == 'high' %}Highest{% else %}Lowest{% endif %}</th><th>Ended</th></tr></thead>
+        <tbody>{% for v in s.visits %}<tr><td class="mono">{{ v.start|date:"m-d H:i" }}</td><td class="mono muted">{{ v.end|date:"H:i" }}</td>
+          <td class="num">{{ v.bars }}</td><td class="num mono">{{ v.best|fprice }}</td>
+          <td class="{% if v.result == 'pushed back' %}{% if side == 'high' %}down{% else %}up{% endif %}{% elif v.result == 'broke' %}warn{% endif %}">{{ v.result }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+
+      {% if s.after %}
+      <div class="sub">After the window</div>
+      <div class="scroll"><table>
+        <thead><tr><th>From</th><th class="num">Candles</th><th class="num">{% if side == 'high' %}Highest{% else %}Lowest{% endif %}</th><th>Ended</th></tr></thead>
+        <tbody>{% for v in s.after %}<tr><td class="mono">{{ v.start|date:"m-d H:i" }}</td><td class="num">{{ v.bars }}</td>
+          <td class="num mono">{{ v.best|fprice }}</td><td class="{% if v.result == 'broke' %}warn{% endif %}">{{ v.result }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% endif %}
+
+      {% if hl.days %}
+      <div class="sub">Each day's {{ side }}, in date order</div>
+      <div class="scroll"><table>
+        <thead><tr><th>Day</th><th class="num">{{ side|title }}</th><th>At</th><th></th></tr></thead>
+        <tbody>{% for d in hl.days %}<tr><td class="mono">{{ d.date|date:"D m-d" }}</td>
+          {% if side == 'high' %}<td class="num mono">{{ d.high|fprice }}</td><td class="mono">{{ d.high_at|date:"H:i" }}</td>
+            <td>{% if d.above_prev_high %}<span class="badge ok">higher high</span>{% endif %}</td>
+          {% else %}<td class="num mono">{{ d.low|fprice }}</td><td class="mono">{{ d.low_at|date:"H:i" }}</td>
+            <td>{% if d.below_prev_low %}<span class="badge err">lower low</span>{% endif %}</td>{% endif %}</tr>{% endfor %}</tbody>
+      </table></div>
+      {% if hl_hours %}
+      <div class="sub">Hour of the day the daily {{ side }} was made</div>
+      <div class="hl-hours">{% for h in hl_hours %}{% if side == 'high' %}<div class="{% if h.high %}n{% endif %}" style="height:{{ h.hp|floatformat:0 }}%" title="{{ h.h }}:00 – {{ h.high }} day(s)"></div>{% else %}<div class="{% if h.low %}n{% endif %}" style="height:{{ h.lp|floatformat:0 }}%" title="{{ h.h }}:00 – {{ h.low }} day(s)"></div>{% endif %}{% endfor %}</div>
+      <div class="hl-hlabels">{% for h in hl_hours %}<span>{% if h.h|divisibleby:3 %}{{ h.h }}{% endif %}</span>{% endfor %}</div>
+      {% endif %}
+      {% endif %}
+    </section>
+    {% endfor %}
+  </div>
+  <p class="muted" style="font-size:12px;margin-bottom:0">A <b>visit</b> is a run of {{ hl.timeframe }} candles that came within ±{{ hl.width_pct }}% of the level;
+    it is <i>pushed back</i> when its last candle closed outside the zone on the far side, and <i>broke</i> when it closed beyond the level.
+    The candle size limits precision: the time shown is the start of the candle that made the extreme.</p>
+  {% endif %}
+</div>
+<script>
+(function () {  // click a column header to sort the DH / DL tables (again to reverse)
+  document.querySelectorAll('table.dhl').forEach((t) => {
+    t.querySelectorAll('th[data-k]').forEach((th) => th.addEventListener('click', () => {
+      const k = +th.dataset.k, body = t.tBodies[0], asc = th.dataset.dir !== 'asc';
+      const rows = [...body.rows], val = (r) => r.cells[k].dataset.v;
+      const num = rows.length > 0 && /^-?[\d.]+(e-?\d+)?$/i.test(val(rows[0]));
+      rows.sort((a, b) => { const x = val(a), y = val(b); const c = num ? parseFloat(x) - parseFloat(y) : (x > y) - (x < y); return asc ? c : -c; });
+      rows.forEach((r) => body.appendChild(r));
+      t.querySelectorAll('th[data-k]').forEach((h) => { h.dataset.dir = ''; h.textContent = h.textContent.replace(/^[↑↓] /, ''); });
+      th.dataset.dir = asc ? 'asc' : 'desc';
+      th.textContent = (asc ? '↑ ' : '↓ ') + th.textContent;
+    }));
+  });
+})();
+</script>
+{% endif %}
