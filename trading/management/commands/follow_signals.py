@@ -13,7 +13,7 @@ import time
 
 import requests
 from django.core.management.base import BaseCommand, CommandError
-from django.db import close_old_connections
+from qfgate.db import close_old_connections
 from django.db.models import Max
 
 from trading import signals_share

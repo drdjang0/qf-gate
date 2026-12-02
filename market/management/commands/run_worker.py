@@ -14,7 +14,8 @@ import signal
 import time
 
 from django.core.management.base import BaseCommand
-from django.db import OperationalError, close_old_connections
+from django.db import OperationalError
+from qfgate.db import close_old_connections
 
 from market.services import jobs
 from market.services.schedule import Scheduler

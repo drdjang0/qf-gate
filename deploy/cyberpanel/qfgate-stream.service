@@ -1,0 +1,26 @@
+[Unit]
+Description=QF-gate live 1m candle stream
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+User=qfgate
+Group=qfgate
+WorkingDirectory=/home/qfgate/app
+EnvironmentFile=/home/qfgate/app/.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/qfgate/venv/bin/python manage.py stream_candles
+Restart=always
+RestartSec=10
+# shared server: stay inside a budget so the other sites are never squeezed
+MemoryMax=384M
+CPUWeight=60
+Nice=0
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/home/qfgate/app/var
+
+[Install]
+WantedBy=multi-user.target

@@ -37,7 +37,7 @@ from datetime import timedelta
 from math import floor, log10
 
 from django.conf import settings
-from django.db import close_old_connections, connection
+from qfgate.db import close_connection, close_old_connections
 from django.db.models import Count, Sum
 from django.utils import timezone
 
@@ -264,7 +264,7 @@ def _ask(b_pk: int, role: str, system: str, user: str, deep: bool) -> str:
         return llm.complete(system, user, deep=deep, purpose=f"brief#{b_pk} {role}")
     finally:
         if threading.current_thread() is not threading.main_thread():
-            connection.close()
+            close_connection()
 
 
 def parse_json(text: str) -> dict:
@@ -539,7 +539,7 @@ def _recheck_thread(pk: int, at: str) -> None:
         entry = next(r for r in b.rechecks if r.get("at") == at)
         _save_entry(pk, at, recheck(b, dict(entry)))
     finally:
-        connection.close()
+        close_connection()
 
 
 def start_recheck(b: Brief, background: bool = True) -> bool:
@@ -569,7 +569,7 @@ def _thread(pk: int) -> None:
     try:
         run(Brief.objects.select_related("coin").get(pk=pk), parallel=settings.INTEL.get("LLM_PARALLEL", True))
     finally:
-        connection.close()
+        close_connection()
 
 
 def stale_minutes() -> int:

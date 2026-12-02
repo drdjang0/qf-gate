@@ -1,0 +1,25 @@
+[Unit]
+Description=QF-gate web (gunicorn 127.0.0.1:8030, behind OpenLiteSpeed)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+User=qfgate
+Group=qfgate
+WorkingDirectory=/home/qfgate/app
+EnvironmentFile=/home/qfgate/app/.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/qfgate/venv/bin/gunicorn qfgate.wsgi:application --bind 127.0.0.1:8030 --workers 2 --threads 2 --timeout 120 --max-requests 2000 --max-requests-jitter 200
+Restart=always
+RestartSec=5
+# shared server: stay inside a budget so the other sites are never squeezed
+MemoryMax=768M
+CPUWeight=80
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/home/qfgate/app/var
+
+[Install]
+WantedBy=multi-user.target

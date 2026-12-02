@@ -195,7 +195,7 @@ def sync_coin(
 
 def run_sync(coin_id: int, days: int | None = None, use_archive: bool = True) -> dict:
     """Sync one coin and record status on it (used by the UI background thread and commands)."""
-    from django.db import close_old_connections
+    from qfgate.db import close_old_connections
 
     close_old_connections()
     coin = Coin.objects.get(pk=coin_id)

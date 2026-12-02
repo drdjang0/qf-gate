@@ -12,7 +12,7 @@ import time
 import requests
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
-from django.db import close_old_connections
+from qfgate.db import close_old_connections
 
 from trading.notify import send_telegram
 from trading.telegram import handle

@@ -15,7 +15,7 @@ import threading
 from datetime import timedelta
 
 from django.conf import settings
-from django.db import close_old_connections, connection
+from qfgate.db import close_connection, close_old_connections
 from django.db.models import Count, Sum
 from django.utils import timezone
 
@@ -151,7 +151,7 @@ def _thread(pk: int) -> None:
     try:
         run(DailyNote.objects.get(pk=pk))
     finally:
-        connection.close()
+        close_connection()
 
 
 def start(trigger: str = "manual", background: bool = True) -> DailyNote | None:

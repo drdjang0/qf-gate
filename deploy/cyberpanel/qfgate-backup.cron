@@ -1,0 +1,2 @@
+# QF-gate nightly database backup (03:15 UTC)
+15 3 * * * root /home/qfgate/backup.sh >> /home/qfgate/backups/backup.log 2>&1

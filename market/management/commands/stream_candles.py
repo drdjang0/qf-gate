@@ -25,7 +25,7 @@ from datetime import datetime, timedelta, timezone
 from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.core.management.base import BaseCommand
-from django.db import close_old_connections
+from qfgate.db import close_old_connections
 from django.db.models import Max
 
 from market.exchanges.gate import get_client, parse_ws_candle

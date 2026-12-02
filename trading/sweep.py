@@ -13,7 +13,7 @@ import random
 import threading
 from datetime import timedelta
 
-from django.db import close_old_connections
+from qfgate.db import close_old_connections
 from django.utils import timezone
 
 from .backtest import simulate, warmup

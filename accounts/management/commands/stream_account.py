@@ -23,7 +23,7 @@ import time
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
-from django.db import close_old_connections
+from qfgate.db import close_old_connections
 
 log = logging.getLogger("accounts.stream")
 PING_SECONDS = 10
