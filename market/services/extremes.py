@@ -143,6 +143,23 @@ def _per_day(bars: list[dict]) -> tuple[list[dict], dict]:
     return rows, hours
 
 
+def _per_period(bars: list[dict], hours: int) -> list[dict]:
+    """Each `hours`-long period's high and low (1 h, or 4 h for 4h candles): the rows of the cluster tables for
+    the one-day windows (today / last 24 h / previous day), which have only one daily high and low."""
+    periods: dict[datetime, dict] = {}
+    for b in bars:
+        start = b["dt"].replace(minute=0, second=0, microsecond=0, hour=b["dt"].hour - b["dt"].hour % hours)
+        r = periods.get(start)
+        if r is None:
+            periods[start] = {"date": start, "high": b["high"], "high_at": b["dt"], "low": b["low"], "low_at": b["dt"]}
+            continue
+        if b["high"] > r["high"]:
+            r["high"], r["high_at"] = b["high"], b["dt"]
+        if b["low"] < r["low"]:
+            r["low"], r["low_at"] = b["low"], b["dt"]
+    return sorted(periods.values(), key=lambda r: r["date"])
+
+
 def analyse(exchange: str, base: str, quote: str, mode: str = DEFAULT_MODE, timeframe: str = DEFAULT_TF,
             width_pct: float = 0.3, start: date | None = None, end: date | None = None,
             now: datetime | None = None) -> dict:
@@ -175,12 +192,19 @@ def analyse(exchange: str, base: str, quote: str, mode: str = DEFAULT_MODE, time
     if mode != "range":  # 24h / today / previous day are one window: a 24h window's two partial days are not daily highs / lows
         days = []
     _clusters(days, width)
+    # cluster tables: one row per day for calendar ranges, one per hour (4 h for 4h candles) for the one-day windows
+    period_hours = 4 if timeframe == "4h" else 1
+    periods = days if mode == "range" else _per_period(inside, period_hours)
+    if mode != "range":
+        _clusters(periods, width)
+    unit = "day" if mode == "range" else ("4 hours" if period_hours == 4 else "hour")
     out.update(
         bars=len(inside), last=last, high=hi, low=lo,
         range_pct=(hi["level"] / lo["level"] - 1) * 100 if lo["level"] else None,
         pos_pct=(last - lo["level"]) / (hi["level"] - lo["level"]) * 100 if hi["level"] > lo["level"] else None,
         high_first=hi["when"] < lo["when"], days=days if len(days) > 1 else [],
         hours=hours if len(days) > 1 else None, after_bars=len(after or []),
+        periods=periods if len(periods) > 1 else [], period_unit=unit,
         lines=[{"price": hi["level"], "title": "High"}, {"price": lo["level"], "title": "Low"}],
     )
     if mode in ("pd", "range"):

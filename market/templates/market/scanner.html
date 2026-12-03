@@ -18,6 +18,9 @@
   .hm tr.now th.p { color:var(--accent); font-weight:700; }
   #scan-chart { height:440px; }
   .hl-split { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:12px; }
+  .explain { font-size:12px; line-height:1.55; color:var(--muted); background:var(--bg); border-left:3px solid var(--accent);
+             border-radius:0 6px 6px 0; padding:7px 10px; margin:8px 0 4px; }
+  .explain b, .explain i { color:var(--ink); }
   @media (max-width: 860px) { .hl-split { grid-template-columns:1fr; } }
   .hl-col { border:1px solid var(--line); border-radius:8px; padding:12px 14px; min-width:0; }
   .hl-col.low { border-top:4px solid #dc2626; }
@@ -61,6 +64,11 @@
 <div class="card">
   <div id="scan-chart"></div>
   <p class="muted" style="font-size:12px;margin:6px 0 0">Times in UTC. Coloured lines: the hotspot bands below (#1 strongest). Fetched live from {{ r.exchange_name }}, cached for 2 minutes.</p>
+  <div class="explain"><b>Reading the chart:</b> each candle is one period: the body runs from open to close (green = closed
+    higher, red = closed lower), the thin wicks show the highest and lowest price reached. {% if hl_lines_json %}The solid
+    <span class="up">green High</span> and <span class="down">red Low</span> lines are the window picked in <i>Highs &amp; lows</i> below;{% endif %}
+    the other coloured lines are the <i>hotspots</i>, the prices where the coin traded most often. Price tends to pause or turn at
+    these lines. Scroll to zoom, drag to move back in time.</div>
 </div>
 {{ bars_json|json_script:"scan-bars" }}{{ bands_json|json_script:"scan-bands" }}{% if hl_lines_json %}{{ hl_lines_json|json_script:"scan-hl" }}{% endif %}
 <script>

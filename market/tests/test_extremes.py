@@ -93,6 +93,23 @@ class AnalyseTests(TestCase):
             wide = extremes.analyse("gate", "BTC", "USDT", "range", "1h", 1.1, date(2026, 11, 28), date(2026, 11, 30), now=NOW)
         self.assertEqual([d["low_occ"] for d in wide["days"]], [2, 3, 2])  # ±1.1%: 94 catches 95 and 93
 
+    def test_one_day_windows_get_hourly_clusters(self):
+        pd_start = datetime(2026, 12, 1, tzinfo=timezone.utc)
+        rows = [(100, 101, 99, 100)] * 24
+        rows[3] = (100, 110, 100, 105)    # 03:00 high 110
+        rows[10] = (100, 109.8, 100, 101)  # 10:00 high 109.8: same ±0.5% cluster as 110
+        data = series(pd_start, rows, step=timedelta(minutes=30))  # 30m candles: 2 per hour -> 12 hours
+        with mock.patch("market.services.extremes.public.candles", return_value=data):
+            r = extremes.analyse("gate", "BTC", "USDT", "pd", "30m", 0.5, now=NOW)
+        self.assertEqual(r["period_unit"], "hour")
+        self.assertEqual(len(r["periods"]), 12)
+        self.assertEqual(r["days"], [])
+        top = max(r["periods"], key=lambda p: p["high"])
+        self.assertEqual((top["high"], top["date"].hour, top["high_occ"]), (110, 1, 2))  # 03:00 bar is in hour 01
+        with mock.patch("market.services.extremes.public.candles", return_value=series(pd_start, [(100, 101, 99, 100)] * 24)):
+            r4 = extremes.analyse("gate", "BTC", "USDT", "pd", "4h", 0.5, now=NOW)
+        self.assertEqual(r4["period_unit"], "4 hours")
+
     def test_not_listed(self):
         with mock.patch("market.services.extremes.public.candles", return_value=None):
             r = extremes.analyse("gate", "NOPE", "USDT", "24h", "15m", 0.3, now=NOW)
@@ -117,4 +134,6 @@ class PageTests(TestCase):
         self.assertLess(page.index('class="hl-col high"'), page.index('class="hl-col low"'))  # high left, low right
         self.assertIn("Occurrences in the window", page)
         self.assertNotIn("Daily highs (DH)", page)  # 24h is one window like today / previous day: no per-day tables
+        self.assertIn("Hourly highs", page)  # ... but per-hour HH / HL cluster tables instead
+        self.assertIn("What these tables show", page)
         self.assertLess(page.index("Today so far</a>"), page.index("Last 24 hours</a>"))  # today left of 24h

@@ -30,18 +30,27 @@
   <p style="margin:10px 0 0">Range <b>{{ hl.range_pct|floatformat:2 }}%</b> · price now <b class="mono">{{ hl.last|fprice }}</b>, at
     <b>{{ hl.pos_pct|floatformat:0 }}%</b> of the range (0 = at the low, 100 = at the high) ·
     the {% if hl.high_first %}<span class="up">high</span> came first, then the <span class="down">low</span>{% else %}<span class="down">low</span> came first, then the <span class="up">high</span>{% endif %}.</p>
+  <div class="explain"><b>Reading this line:</b> <i>Range</i> is how far the window's high is above its low, in %: a
+    wide range means a volatile window. <i>Position</i> places today's price inside that range:
+    {% if hl.pos_pct is not None and hl.pos_pct < 0 %}<b>below 0 % means the price has fallen under the window's low</b> (the low is broken){% elif hl.pos_pct is not None and hl.pos_pct > 100 %}<b>above 100 % means the price has risen over the window's high</b> (the high is broken){% else %}near 0 % it trades close to the low (support), near 100 % close to the high (resistance){% endif %}.
+    <i>Which came first</i> tells the window's direction: high then low = it sold off, low then high = it rallied.</div>
 
   {% if hl_dh %}
+  {% with u=hl.period_unit %}
+  {% if hl_zone_hint %}<p class="warn" style="font-size:13px;margin:10px 0 0">The zone ±{{ hl.width_pct }}% is wide for this window (it only moved
+    {{ hl.range_pct|floatformat:2 }}%), so most {{ u }}s fall into the same cluster and the Occurrences can't tell levels apart.
+    <a href="?symbol={{ symbol }}&quote={{ quote }}&exchange={{ exchange }}&days={{ days }}&width={{ width }}&hl={{ hl_mode }}{% if hl_mode == 'range' %}&from={{ hl_from|date:'Y-m-d' }}&to={{ hl_to|date:'Y-m-d' }}{% endif %}&tf={{ hl_tf }}&hlw={{ hl_zone_hint|floatformat:2 }}#highs-lows">Try ±{{ hl_zone_hint|floatformat:2 }}%</a>.</p>{% endif %}
   <div class="hl-split">
     {% for side, rows in hl_clusters %}
     <section class="hl-col {{ side }}">
-      <h4 class="{% if side == 'high' %}up{% else %}down{% endif %}">Daily {{ side }}s ({% if side == 'high' %}DH{% else %}DL{% endif %})</h4>
+      <h4 class="{% if side == 'high' %}up{% else %}down{% endif %}">{% if u == 'day' %}Daily{% elif u == 'hour' %}Hourly{% else %}4-hour{% endif %} {{ side }}s
+        ({% if side == 'high' %}{% if u == 'day' %}DH{% else %}HH{% endif %}{% else %}{% if u == 'day' %}DL{% else %}HL{% endif %}{% endif %})</h4>
       <div class="scroll"><table class="dhl {{ side }}">
-        <thead><tr><th class="num" data-k="0" title="0 = the latest day">#</th><th data-k="1">Date</th>
-          <th class="num sorted" data-k="2" data-dir="asc">↑ {% if side == 'high' %}DH{% else %}DL{% endif %}</th><th data-k="3">Cluster range</th>
-          <th class="num" data-k="4" title="Days of the window whose high / low fell inside the cluster">Occurrences</th></tr></thead>
+        <thead><tr><th class="num" data-k="0" title="0 = the latest {{ u }}">#</th><th data-k="1">{% if u == 'day' %}Date{% else %}Time{% endif %}</th>
+          <th class="num sorted" data-k="2" data-dir="asc">↑ {% if side == 'high' %}{% if u == 'day' %}DH{% else %}HH{% endif %}{% else %}{% if u == 'day' %}DL{% else %}HL{% endif %}{% endif %}</th><th data-k="3">Cluster range</th>
+          <th class="num" data-k="4" title="{{ u|capfirst }}s of the window whose high / low fell inside the cluster">Occurrences</th></tr></thead>
         <tbody>{% for d in rows %}<tr>
-          <td class="num muted" data-v="{{ d.ago }}">{{ d.ago }}</td><td class="mono" data-v="{{ d.date|date:'Y-m-d' }}">{{ d.date|date:"Y-m-d" }}</td>
+          <td class="num muted" data-v="{{ d.ago }}">{{ d.ago }}</td>{% if u == 'day' %}<td class="mono" data-v="{{ d.date|date:'Y-m-d' }}">{{ d.date|date:"Y-m-d" }}</td>{% else %}<td class="mono" data-v="{{ d.date|date:'Y-m-d H:i' }}">{{ d.date|date:"m-d H:i" }}</td>{% endif %}
           {% if side == 'high' %}<td class="num mono v" data-v="{{ d.high }}">{{ d.high|fprice }}</td><td class="mono v" data-v="{{ d.high_lo }}">{{ d.high_lo|fprice }} – {{ d.high_hi|fprice }}</td><td class="num v" data-v="{{ d.high_occ }}">{{ d.high_occ }}</td>
           {% else %}<td class="num mono v" data-v="{{ d.low }}">{{ d.low|fprice }}</td><td class="mono v" data-v="{{ d.low_lo }}">{{ d.low_lo|fprice }} – {{ d.low_hi|fprice }}</td><td class="num v" data-v="{{ d.low_occ }}">{{ d.low_occ }}</td>{% endif %}
         </tr>{% endfor %}</tbody>
@@ -49,9 +58,15 @@
     </section>
     {% endfor %}
   </div>
-  <p class="muted" style="font-size:12px;margin:6px 0 0">Each row is one day of the window: its high (DH) or low (DL), the cluster ±{{ hl.width_pct }}% around it,
-    and <b>Occurrences</b> = how many days of the window made their high (DH) / low (DL) inside that cluster, the day itself included:
-    the higher, the more often price turned at that level. Click a column to sort.</p>
+  <div class="explain"><b>What these tables show:</b> each row is one {{ u }} of the window ({{ hl.label }}).
+    {% if u == 'day' %}<i>DH</i> = that day's highest price (daily high), <i>DL</i> = its lowest price (daily low).{% else %}<i>HH</i> = that {{ u }}'s highest price, <i>HL</i> = its lowest price. A single day has only one daily high and low, so the one-day windows are split into {{ u }}s.{% endif %}
+    <i>#</i> counts back from the latest {{ u }} (0 = the most recent). <i>Cluster range</i> is the level ±{{ hl.width_pct }}%
+    (the <i>Zone ±%</i> box). <i>Occurrences</i> = how many {{ u }}s of the window made their high (left table) or low
+    (right table) inside that cluster, the row itself included.
+    <b>What matters:</b> a high count means price turned at that level again and again: on the high side that is
+    <b>resistance</b> (sellers keep appearing there), on the low side <b>support</b> (buyers keep appearing). A count of 1 is a
+    one-off. Tables start sorted by price (lowest first) so neighbouring levels sit together; click any column to sort.</div>
+  {% endwith %}
   {% endif %}
 
   <div class="hl-split">
@@ -68,6 +83,12 @@
           <span class="muted" style="font-size:11px">{% if s.broke_at %}at {{ s.broke_at|date:"m-d H:i" }}{% else %}{{ s.after_count }} return(s) in {{ hl.after_bars }} candles{% endif %}</span></div>{% endif %}
       </div>
       <div class="muted mono" style="font-size:12px;margin-top:6px">Zone {{ s.lower|fprice }} – {{ s.upper|fprice }}</div>
+      <div class="explain">{% if side == 'high' %}The <b>{% if hl_mode == 'pd' %}PDH (previous day's high){% else %}high{% endif %}</b> is the highest price of the window: sellers took over there, so it is the first <b>resistance</b> to watch.{% else %}The <b>{% if hl_mode == 'pd' %}PDL (previous day's low){% else %}low{% endif %}</b> is the lowest price of the window: buyers stepped in there, so it is the first <b>support</b> to watch.{% endif %}
+        <i>From now</i> = how far it is from the current price. <i>Zone</i> = the level ±{{ hl.width_pct }}%.
+        <i>Visits</i> = separate times price came back into the zone (more visits = a level the market respects);
+        <i>Candles in zone</i> = how long it spent there.{% if s.status %} <i>Since then</i> (after the window ended):
+        <i>not tested since</i> = price never came back, <i>tested, held</i> = it came back and turned away again (the level held),
+        <b>broken</b> = a candle closed beyond it (the level failed; a broken {% if side == 'high' %}resistance often becomes support{% else %}support often becomes resistance{% endif %}).{% endif %}</div>
 
       <div class="sub">Occurrences in the window</div>
       <div class="scroll"><table>
@@ -76,6 +97,11 @@
           <td class="num">{{ v.bars }}</td><td class="num mono">{{ v.best|fprice }}</td>
           <td class="{% if v.result == 'pushed back' %}{% if side == 'high' %}down{% else %}up{% endif %}{% elif v.result == 'broke' %}warn{% endif %}">{{ v.result }}</td></tr>{% endfor %}</tbody>
       </table></div>
+      <div class="explain">One row per visit to the zone inside the window: <i>From / To</i> = first and last {{ hl.timeframe }} candle of
+        the visit, <i>Candles</i> = how long it stayed, <i>{% if side == 'high' %}Highest{% else %}Lowest{% endif %}</i> = how far into the zone it reached.
+        <i>Ended</i>: <i>pushed back</i> = it left the zone {% if side == 'high' %}downwards (rejected){% else %}upwards (bounced){% endif %},
+        <i>broke</i> = it closed beyond the level, <i>at the level</i> = it ended inside the zone (undecided).
+        Several <i>pushed back</i> rows = a strong level.</div>
 
       {% if s.after %}
       <div class="sub">After the window</div>
@@ -84,6 +110,8 @@
         <tbody>{% for v in s.after %}<tr><td class="mono">{{ v.start|date:"m-d H:i" }}</td><td class="num">{{ v.bars }}</td>
           <td class="num mono">{{ v.best|fprice }}</td><td class="{% if v.result == 'broke' %}warn{% endif %}">{{ v.result }}</td></tr>{% endfor %}</tbody>
       </table></div>
+      <div class="explain">The same visits, but <b>after the window ended</b> (up to {{ hl.after_bars }} candles since): this is how the
+        {% if side == 'high' %}high{% else %}low{% endif %} has been used as a level since. The first <i>broke</i> row is when it failed.</div>
       {% endif %}
 
       {% if hl.days %}
@@ -96,18 +124,28 @@
           {% else %}<td class="num mono">{{ d.low|fprice }}</td><td class="mono">{{ d.low_at|date:"H:i" }}</td>
             <td>{% if d.below_prev_low %}<span class="badge err">lower low</span>{% endif %}</td>{% endif %}</tr>{% endfor %}</tbody>
       </table></div>
+      <div class="explain">Each day's {{ side }} in calendar order with the time it was made. {% if side == 'high' %}<i>higher high</i> = above
+        the day before: a run of them is an <b>uptrend</b>; highs getting lower point to weakening buyers.{% else %}<i>lower low</i> = below the
+        day before: a run of them is a <b>downtrend</b>; lows getting higher point to buyers stepping in earlier.{% endif %}</div>
       {% if hl_hours %}
       <div class="sub">Hour of the day the daily {{ side }} was made</div>
       <div class="hl-hours">{% for h in hl_hours %}{% if side == 'high' %}<div class="{% if h.high %}n{% endif %}" style="height:{{ h.hp|floatformat:0 }}%" title="{{ h.h }}:00 – {{ h.high }} day(s)"></div>{% else %}<div class="{% if h.low %}n{% endif %}" style="height:{{ h.lp|floatformat:0 }}%" title="{{ h.h }}:00 – {{ h.low }} day(s)"></div>{% endif %}{% endfor %}</div>
       <div class="hl-hlabels">{% for h in hl_hours %}<span>{% if h.h|divisibleby:3 %}{{ h.h }}{% endif %}</span>{% endfor %}</div>
+      <div class="explain">Each bar is an hour of the day ({{ hl.tz }}); its height = on how many days the daily {{ side }} was made in that
+        hour (hover a bar for the count). Tall bars show the time of day when the {{ side }} usually forms, useful for timing
+        {% if side == 'high' %}sells{% else %}buys{% endif %}.</div>
       {% endif %}
       {% endif %}
     </section>
     {% endfor %}
   </div>
-  <p class="muted" style="font-size:12px;margin-bottom:0">A <b>visit</b> is a run of {{ hl.timeframe }} candles that came within ±{{ hl.width_pct }}% of the level;
-    it is <i>pushed back</i> when its last candle closed outside the zone on the far side, and <i>broke</i> when it closed beyond the level.
-    The candle size limits precision: the time shown is the start of the candle that made the extreme.</p>
+  <div class="explain"><b>Terms used here.</b> <i>Window</i> = the period analysed ({{ hl.label }}); <i>Today so far</i> starts at
+    00:00 {{ hl.tz }}, <i>Last 24 hours</i> rolls back from now, <i>Previous day</i> is yesterday 00:00–24:00 (its high and low are
+    the well-known <b>PDH / PDL</b> levels). <i>Timeframe</i> = candle size used ({{ hl.timeframe }}): smaller candles give more exact
+    times, bigger ones reach further back. A <b>visit</b> is a run of {{ hl.timeframe }} candles that came within ±{{ hl.width_pct }}% of
+    the level; it is <i>pushed back</i> when its last candle closed outside the zone on the far side, and <i>broke</i> when it closed
+    beyond the level. Times shown are the start of the candle that made the extreme. The chart above draws the window's high
+    (green) and low (red) as lines.</div>
   {% endif %}
 </div>
 <script>

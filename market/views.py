@@ -545,10 +545,14 @@ def _highs_lows(request, exchange: str, symbol: str, quote: str) -> dict:
     if hl.get("bars"):
         ctx["hl_lines_json"] = json.dumps(hl["lines"])
         ctx["hl_sides"] = [("high", hl["high"]), ("low", hl["low"])]  # left: high, right: low
-        if hl.get("days"):
-            ctx["hl_dh"] = sorted(hl["days"], key=lambda d: d["high"])  # ascending, like the DH / DL tables
-            ctx["hl_dl"] = sorted(hl["days"], key=lambda d: d["low"])
+        if hl.get("periods"):  # days for calendar ranges, hours for today / 24 h / previous day
+            ctx["hl_dh"] = sorted(hl["periods"], key=lambda d: d["high"])  # ascending, like the DH / DL tables
+            ctx["hl_dl"] = sorted(hl["periods"], key=lambda d: d["low"])
             ctx["hl_clusters"] = [("high", ctx["hl_dh"]), ("low", ctx["hl_dl"])]
+            # a zone wider than ~1/4 of the window's range lumps most rows into one cluster: suggest ~1/10 of the range
+            rng = hl.get("range_pct") or 0
+            if rng and zw * 4 > rng:
+                ctx["hl_zone_hint"] = max(0.05, round(rng / 10 / 0.05) * 0.05)
         if mode == "range":
             ctx["hl_from"], ctx["hl_to"] = hl["start"].date(), (hl["end"] - timedelta(seconds=1)).date()
         hours = hl.get("hours")
