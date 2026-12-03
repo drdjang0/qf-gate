@@ -54,6 +54,11 @@
     <p><label>Zone ±%</label><input type="number" name="width" value="{{ width }}" min="0.1" max="5" step="0.1" style="width:80px"></p>
     <p><button class="btn primary">Scan</button></p>
   </form>
+  {% if favourites or symbol %}<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px">
+    {% if symbol %}<span style="margin-right:6px">{% include "market/_fav_star.html" with sym=symbol q=quote on=is_favourite %}<span class="muted" style="font-size:13px">{% if is_favourite %}{{ symbol }} is in your favourites{% else %}Add {{ symbol }} to favourites{% endif %}</span></span>{% endif %}
+    {% if favourites %}<span class="muted" style="font-size:12px">Favourites:</span>
+      {% for s, q in favourites %}<a class="fav-chip{% if s == symbol and q == quote %} active{% endif %}" href="?symbol={{ s }}&quote={{ q }}&exchange={{ exchange }}&days={{ days }}&width={{ width }}">★ {{ s }}{% if q != quote %}/{{ q }}{% endif %}</a>{% endfor %}{% endif %}
+  </div>{% endif %}
   {% if symbol %}<div class="seg" style="margin-top:10px">{% for d, label in periods %}<a href="?symbol={{ symbol }}&quote={{ quote }}&exchange={{ exchange }}&days={{ d }}&width={{ width }}"{% if d == days %} class="active"{% endif %}>{{ label }}</a>{% endfor %}</div>{% endif %}
   {% if error %}<p class="err">{{ error }}</p>{% endif %}
 </div>

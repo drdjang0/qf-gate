@@ -24,6 +24,7 @@ urlpatterns = [
     path("market/<int:pk>/zones.xlsx", views.zones_export, name="zones_export"),
     path("screener/", views.screener_page, name="screener"),
     path("scanner/", views.scanner_page, name="scanner"),
+    path("favourites/toggle/", views.favourite_toggle, name="favourite_toggle"),
     path("coins/<int:pk>/compare/", views.compare_page, name="compare_page"),
     path("jobs/", views.JobListView.as_view(), name="job_list"),
     path("export/levels.xlsx", views.export_levels, name="export_levels"),

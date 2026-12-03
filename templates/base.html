@@ -59,6 +59,11 @@
     .muted { color:var(--muted); }
     .mono { font-family: ui-monospace, Consolas, monospace; font-size:12px; }
     .badge { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; border:1px solid currentColor; }
+    form.fav-f { display:inline; margin:0; }
+    .star { border:0; background:none; padding:0 4px 0 0; cursor:pointer; font-size:16px; line-height:1; color:var(--muted); }
+    .star.on, .star:hover { color:#d97706; }
+    .fav-chip { display:inline-block; padding:1px 10px; border:1px solid var(--line); border-radius:99px; font-size:13px; text-decoration:none; color:var(--ink); }
+    .fav-chip.active { border-color:#d97706; color:#d97706; }
     .ok { color:var(--ok); } .warn { color:var(--warn); } .err { color:var(--err); }
     .messages { list-style:none; padding:0; margin:0 0 16px; }
     .messages li { padding:8px 12px; border-radius:6px; margin-bottom:6px; background:var(--card); border:1px solid var(--line); }

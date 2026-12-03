@@ -283,3 +283,26 @@ class FundingRate(models.Model):
     class Meta:
         ordering = ["coin", "time"]
         constraints = [models.UniqueConstraint(fields=["coin", "time"], name="uniq_funding")]
+
+
+class FavouriteCoin(models.Model):
+    """A pair a user likes: pinned at the top of the Screener and shown as a chip on the Scanner.
+
+    Keyed by ticker + quote (not a monitored Coin), so liking a pair stores nothing else and starts no sync.
+    """
+
+    user = models.ForeignKey("auth.User", on_delete=models.CASCADE, related_name="favourite_coins")
+    symbol = models.CharField(max_length=32, help_text="Ticker, e.g. SOL")
+    quote = models.CharField(max_length=16, default="USDT")
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["symbol", "quote"]
+        constraints = [models.UniqueConstraint(fields=["user", "symbol", "quote"], name="uniq_favourite_coin")]
+
+    def __str__(self) -> str:
+        return f"{self.user} likes {self.symbol}/{self.quote}"
+
+    @classmethod
+    def symbols_for(cls, user, quote: str) -> set[str]:
+        return set(cls.objects.filter(user=user, quote=quote.upper()).values_list("symbol", flat=True))

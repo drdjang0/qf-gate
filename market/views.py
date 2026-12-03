@@ -15,13 +15,14 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_POST
 from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 
 from .exchanges.base import ExchangeError
 from .exchanges.gate import get_client
 from .forms import CoinForm
-from .models import Coin, Job
+from .models import Coin, FavouriteCoin, Job
 from .services import chart, coininfo, compare, gaps, jobs, live, scanner, screener, zones
 from .services.history import daily_history, summarize
 from .services.export import build_workbook, build_zones_workbook
@@ -377,6 +378,13 @@ def _num(request, name: str, default: float) -> float:
         return default
 
 
+def _query_without(request, *names: str) -> str:
+    q = request.GET.copy()
+    for n in names:
+        q.pop(n, None)
+    return q.urlencode()
+
+
 @login_required
 def screener_page(request):
     """Shortlist spot pairs on one exchange (or all combined) by liquidity, spread, volatility, price and 24h change."""
@@ -398,26 +406,60 @@ def screener_page(request):
         limit=int(_num(request, "limit", d.limit)),
         min_venues=max(1, int(_num(request, "min_venues", d.min_venues))) if exchange == screener.ALL else 1,
     )
-    error, rows, total, skipped = "", [], 0, {}
+    find = (request.GET.get("find") or "").strip().upper()[:20]
+    favourites_only = request.GET.get("fav") == "1"
+    favourites = FavouriteCoin.symbols_for(request.user, f.quote)
+    error, rows, pinned, missing, total, skipped = "", [], [], [], 0, {}
     try:
         if exchange == screener.ALL:
             everything, skipped = screener.combined_rows(f.quote)
         else:
             everything = screener.exchange_rows(exchange, f.quote)
         total = len(everything)
-        rows = screener.screen(everything, f)
+        table = screener.with_favourites(everything, f, favourites, find, favourites_only)
+        rows, pinned, missing = table["rows"], table["pinned"], table["missing"]
     except ExchangeError as exc:
         error = f"{dict(choices)[exchange]} unreachable: {exc}"
     on_gate = None if exchange == "gate" else screener.gate_bases(f.quote)
     have = {(c.gate_currency or c.symbol).upper() for c in Coin.objects.filter(quote=f.quote)}
-    for r in rows:
+    for r in pinned + rows:
         r["added"] = r["base"] in have
         r["on_gate"] = True if exchange == "gate" else (None if on_gate is None else r["base"] in on_gate)
         r["scan_exchange"] = r.get("lead") or exchange
     return render(request, "market/screener.html", {
-        "f": f, "rows": rows, "total": total, "error": error, "exchange": exchange, "exchanges": choices,
+        "f": f, "rows": rows, "pinned": pinned, "missing": missing, "find": find, "favourites_only": favourites_only,
+        "favourite_count": len(favourites), "found_count": len(pinned) + len(rows),
+        "clear_find_url": "?" + _query_without(request, "find"), "total": total, "error": error, "exchange": exchange, "exchanges": choices,
         "exchange_name": dict(choices)[exchange], "combined": exchange == screener.ALL, "skipped": skipped,
         "gap_warn_pct": screener.GAP_WARN_PCT, "blacklist": ",".join(b for b in f.blacklist if b)})
+
+
+@login_required
+@require_POST
+def favourite_toggle(request):
+    """Like / unlike a pair (ticker + quote). JSON for the star buttons' fetch, else back to the page."""
+    symbol = (request.POST.get("symbol") or "").strip().upper()[:32]
+    quote = (request.POST.get("quote") or settings.MARKET["DEFAULT_QUOTE"]).strip().upper()[:16]
+    action = request.POST.get("action", "toggle")
+    if not symbol or not symbol.replace("-", "").replace(".", "").isalnum():
+        if request.headers.get("Accept", "").startswith("application/json"):
+            return JsonResponse({"error": "Enter a ticker"}, status=400)
+        messages.error(request, "Enter a ticker to like.")
+        fav = None
+    else:
+        existing = FavouriteCoin.objects.filter(user=request.user, symbol=symbol, quote=quote)
+        if action == "remove" or (action == "toggle" and existing.exists()):
+            existing.delete()
+            fav = False
+        else:
+            FavouriteCoin.objects.get_or_create(user=request.user, symbol=symbol, quote=quote)
+            fav = True
+        if request.headers.get("Accept", "").startswith("application/json"):
+            return JsonResponse({"symbol": symbol, "quote": quote, "fav": fav})
+    nxt = request.POST.get("next") or ""
+    if not url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        nxt = reverse("market:screener")
+    return redirect(nxt)
 
 
 @login_required
@@ -488,7 +530,9 @@ def scanner_page(request):
     width = _zone_width(request)
     ctx = {"symbol": symbol, "quote": quote, "exchange": exchange, "days": days, "width": width,
            "exchanges": [(k, e.name) for k, e in EXCHANGES.items()],
-           "periods": [(d, label) for d, (label, _iv) in scanner.PERIODS.items()], "r": None, "where": [], "error": ""}
+           "periods": [(d, label) for d, (label, _iv) in scanner.PERIODS.items()], "r": None, "where": [], "error": "",
+           "favourites": list(FavouriteCoin.objects.filter(user=request.user).values_list("symbol", "quote"))}
+    ctx["is_favourite"] = (symbol, quote) in ctx["favourites"]
     if symbol:
         try:
             ctx["r"] = scanner.scan(exchange, symbol, quote, days, width)

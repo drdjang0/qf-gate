@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Candle, Coin, DailyLevel, Heartbeat, Job
+from .models import Candle, Coin, DailyLevel, FavouriteCoin, Heartbeat, Job
 
 
 @admin.register(Job)
@@ -36,3 +36,10 @@ class DailyLevelAdmin(admin.ModelAdmin):
     list_display = ("coin", "date", "high", "high_time", "low", "low_time", "time_precision", "is_complete", "cross_check")
     list_filter = ("coin", "time_precision", "is_complete", "timezone_name")
     date_hierarchy = "date"
+
+
+@admin.register(FavouriteCoin)
+class FavouriteCoinAdmin(admin.ModelAdmin):
+    list_display = ("user", "symbol", "quote", "added_at")
+    list_filter = ("quote",)
+    search_fields = ("symbol", "user__username")

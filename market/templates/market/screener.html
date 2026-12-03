@@ -6,11 +6,14 @@
   .venues { display:flex; flex-wrap:wrap; gap:3px; }
   .venues span { font-size:11px; border:1px solid var(--line); border-radius:99px; padding:0 6px; white-space:nowrap; }
   .venues span.lead { font-weight:600; }
+  tr.fav-row td { background:color-mix(in srgb, #f59e0b 9%, transparent); }
+  tr.divider td { font-size:11px; color:var(--muted); padding:3px 8px; border-bottom:1px solid var(--muted); }
 </style>{% endblock %}
 {% block content %}
 <div class="card">
   <h2 style="margin-top:0">Coin screener <span class="muted" style="font-size:14px">{{ exchange_name }} spot, 24h data, refreshed every 30 s</span></h2>
   <form method="get" id="sf" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
+    <p><label>Find coin</label><input type="text" name="find" id="find" autocomplete="off" value="{{ find }}" placeholder="e.g. SOL" style="width:120px" title="Type to narrow the table; press Enter to search every pair, ignoring the filters"></p>
     <p><label>Exchange</label><select name="exchange" style="width:auto" onchange="this.form.submit()">
       {% for k, name in exchanges %}<option value="{{ k }}"{% if k == exchange %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></p>
     <p><label>Quote</label><input type="text" name="quote" value="{{ f.quote }}" style="width:80px"></p>
@@ -28,11 +31,16 @@
       <option value="spread"{% if f.sort == "spread" %} selected{% endif %}>Tightest spread</option>
       {% if combined %}<option value="venues"{% if f.sort == "venues" %} selected{% endif %}>Most exchanges</option>{% endif %}</select></p>
     <p><label>Show</label><input type="number" name="limit" value="{{ f.limit }}" min="1" max="500" style="width:70px"></p>
+    <p><label style="display:flex;gap:6px;align-items:center;height:34px"><input type="checkbox" name="fav" value="1"{% if favourites_only %} checked{% endif %} onchange="this.form.submit()" style="width:auto"> Favourites only</label></p>
     <p><button class="btn primary">Apply</button></p>
   </form>
   {% if error %}<p class="err">{{ error }}</p>{% endif %}
   {% if skipped %}<p class="warn" style="font-size:13px">Skipped (unreachable): {% for name, e in skipped.items %}{{ name }} ({{ e }}){% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
-  <p class="muted" style="font-size:12px;margin-bottom:0">{{ rows|length }} of {{ total }} {{ f.quote }} {% if combined %}tickers (merged across exchanges){% else %}pairs{% endif %} match.
+  {% if find %}<p style="margin:8px 0 0">Search <b>{{ find }}</b>: every {{ f.quote }} pair on {{ exchange_name }} whose ticker contains it, filters ignored ({{ found_count }} found). <a href="{{ clear_find_url }}">Clear search</a></p>
+    {% if not pinned and not rows and not error %}<p class="warn" style="margin:4px 0 0">{{ exchange_name }} doesn't list any {{ f.quote }} pair matching {{ find }}. Try another exchange or quote.</p>{% endif %}{% endif %}
+  {% if missing %}<p class="warn" style="font-size:13px;margin:6px 0 0">Liked but not listed as {{ f.quote }} pairs on {{ exchange_name }}: {% for m in missing %}{% include "market/_fav_star.html" with sym=m q=f.quote on=True %}{{ m }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+  <p class="muted" style="font-size:12px;margin-bottom:0">★ marks your favourites ({{ favourite_count }} for {{ f.quote }}): they're pinned at the top even when they fail a filter (the grey tag says which).
+    {% if not find %}{{ rows|length }} of {{ total }} {{ f.quote }} {% if combined %}tickers (merged across exchanges){% else %}pairs{% endif %} match.{% endif %}
     {% if combined %}Volume is summed over every venue; price, change, spread and range come from the venue with the most volume (bold).
     A ticker is not an identity: a price gap over {{ gap_warn_pct|floatformat:0 }}% between venues usually means different coins share it.{% endif %}
     {% if exchange != "gate" %}Coins are added and traded on Gate.io, so "Add coin" appears only for tickers Gate.io lists.{% endif %}
@@ -43,21 +51,12 @@
   <table>
     <thead><tr><th>#</th><th>Pair</th><th class="num">Last</th><th class="num">24h change</th><th class="num">24h volume ({{ f.quote }})</th>
       <th class="num">Spread</th><th class="num">24h range</th>{% if combined %}<th>Exchanges (volume share)</th><th class="num">Price gap</th>{% endif %}<th></th></tr></thead>
-    <tbody>{% for r in rows %}
-      <tr><td class="muted">{{ forloop.counter }}</td><td class="mono"><b>{{ r.base }}</b>/{{ f.quote }}</td>
-        <td class="num mono">{{ r.last|fprice }}</td>
-        <td class="num {% if r.change_pct >= 0 %}ok{% else %}err{% endif %}">{% if r.change_pct > 0 %}+{% endif %}{{ r.change_pct|floatformat:2 }}%</td>
-        <td class="num">{{ r.volume|floatformat:0 }}</td>
-        <td class="num">{{ r.spread_pct|floatformat:3 }}%</td>
-        <td class="num">{{ r.range_pct|floatformat:1 }}%</td>
-        {% if combined %}<td><div class="venues">{% for v in r.venues %}<span class="{% if forloop.first %}lead{% endif %}" title="last {{ v.last|fprice }}">{{ v.name }} {{ v.share_pct|floatformat:0 }}%</span>{% endfor %}</div></td>
-          <td class="num {% if r.gap_warn %}err{% endif %}"{% if r.gap_warn %} title="Venues disagree a lot: check it is the same coin"{% endif %}>{% if r.venue_count > 1 %}{{ r.price_gap_pct|floatformat:2 }}%{% if r.gap_warn %} ⚠{% endif %}{% else %}<span class="muted">–</span>{% endif %}</td>{% endif %}
-        <td style="white-space:nowrap"><a class="btn" href="{% url 'market:scanner' %}?symbol={{ r.base }}&quote={{ f.quote }}&exchange={{ r.scan_exchange }}&from=screener">Scan</a>
-          {% if r.added %}<span class="badge ok">added</span>
-          {% elif r.on_gate %}<a class="btn" href="{% url 'market:coin_create' %}?symbol={{ r.base }}&gate_currency={{ r.base }}&quote={{ f.quote }}">Add coin</a>
-          {% elif r.on_gate is None %}<span class="badge warn" title="Gate.io could not be reached to check">Gate.io ?</span>
-          {% else %}<span class="badge" title="Coins are added and traded on Gate.io">not on Gate.io</span>{% endif %}</td></tr>
-    {% empty %}<tr><td colspan="{% if combined %}10{% else %}8{% endif %}" class="muted">No pairs match these filters.</td></tr>{% endfor %}</tbody>
+    <tbody>
+      {% for r in pinned %}{% include "market/_screener_row.html" with n=forloop.counter %}{% endfor %}
+      {% if pinned and rows %}<tr class="divider"><td colspan="{% if combined %}10{% else %}8{% endif %}">{% if find %}Other matches{% else %}Other pairs{% endif %}, sorted by {{ f.sort }}</td></tr>{% endif %}
+      {% for r in rows %}{% include "market/_screener_row.html" with n=forloop.counter %}{% endfor %}
+      {% if not pinned and not rows %}<tr><td colspan="{% if combined %}10{% else %}8{% endif %}" class="muted">{% if favourites_only %}No favourites yet for {{ f.quote }}: click ☆ in front of a pair to like it.{% elif find %}Nothing matches {{ find }}.{% else %}No pairs match these filters.{% endif %}</td></tr>{% endif %}
+    </tbody>
   </table>
 </div>
 <script>
@@ -67,6 +66,28 @@
     if (!bl.value && !location.search) { const saved = localStorage.getItem('qf-blacklist'); if (saved) { bl.value = saved; } }
     document.getElementById('sf').addEventListener('submit', () => localStorage.setItem('qf-blacklist', bl.value));
   } catch (e) {}
+  // Find coin: narrow the table while typing; Enter submits and searches every pair
+  const find = document.getElementById('find');
+  find.addEventListener('input', () => {
+    const t = find.value.trim().toUpperCase();
+    document.querySelectorAll('tbody tr[data-base]').forEach((tr) => { tr.style.display = !t || tr.dataset.base.includes(t) ? '' : 'none'; });
+  });
+  // Stars: like / unlike without reloading (the plain form post still works without JavaScript)
+  document.querySelectorAll('form.fav-f').forEach((form) => form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    try {
+      const res = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { 'Accept': 'application/json' } });
+      if (!res.ok) throw new Error(res.status);
+      const d = await res.json(), sym = form.querySelector('[name=symbol]').value;
+      document.querySelectorAll('form.fav-f').forEach((f2) => {
+        if (f2.querySelector('[name=symbol]').value !== sym) return;
+        const b = f2.querySelector('.star');
+        b.classList.toggle('on', d.fav); b.textContent = d.fav ? '\u2605' : '\u2606'; b.setAttribute('aria-pressed', d.fav);
+        b.title = (d.fav ? 'Remove ' + sym + ' from' : 'Add ' + sym + ' to') + ' favourites';
+        const tr = f2.closest('tr'); if (tr) tr.classList.toggle('fav-row', d.fav);
+      });
+    } catch (e) { form.submit(); }
+  }));
 })();
 </script>
 {% endblock %}

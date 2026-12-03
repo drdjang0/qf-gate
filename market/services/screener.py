@@ -75,22 +75,62 @@ def rows_from_tickers(tickers: list[dict], quote: str) -> list[dict]:
     return rows
 
 
-def screen(rows: list[dict], f: Filters) -> list[dict]:
+def reasons(r: dict, f: Filters) -> list[str]:
+    """Which filters a row fails (empty = it passes). Shown next to pinned favourites and search hits."""
     black = {b.strip().upper() for b in f.blacklist if b.strip()}
-    out = [
-        r for r in rows
-        if r["base"] not in black
-        and r["volume"] >= f.min_volume
-        and r["spread_pct"] <= f.max_spread_pct
-        and f.min_range_pct <= r["range_pct"] <= f.max_range_pct
-        and r["last"] >= f.min_price and (not f.max_price or r["last"] <= f.max_price)
-        and f.min_change_pct <= r["change_pct"] <= f.max_change_pct
-        and r.get("venue_count", 1) >= f.min_venues
-    ]
-    key = {"volume": lambda r: -r["volume"], "change": lambda r: -r["change_pct"],
-           "range": lambda r: -r["range_pct"], "spread": lambda r: r["spread_pct"],
-           "venues": lambda r: (-r.get("venue_count", 1), -r["volume"])}.get(f.sort, lambda r: -r["volume"])
-    return sorted(out, key=key)[: f.limit]
+    out = []
+    if r["base"] in black:
+        out.append("blacklisted")
+    if r["volume"] < f.min_volume:
+        out.append("below min volume")
+    if r["spread_pct"] > f.max_spread_pct:
+        out.append("spread too wide")
+    if not f.min_range_pct <= r["range_pct"] <= f.max_range_pct:
+        out.append("range outside filter")
+    if r["last"] < f.min_price or (f.max_price and r["last"] > f.max_price):
+        out.append("price outside filter")
+    if not f.min_change_pct <= r["change_pct"] <= f.max_change_pct:
+        out.append("change outside filter")
+    if r.get("venue_count", 1) < f.min_venues:
+        out.append("on too few exchanges")
+    return out
+
+
+def sort_key(f: Filters):
+    return {"volume": lambda r: -r["volume"], "change": lambda r: -r["change_pct"],
+            "range": lambda r: -r["range_pct"], "spread": lambda r: r["spread_pct"],
+            "venues": lambda r: (-r.get("venue_count", 1), -r["volume"])}.get(f.sort, lambda r: -r["volume"])
+
+
+def screen(rows: list[dict], f: Filters) -> list[dict]:
+    return sorted((r for r in rows if not reasons(r, f)), key=sort_key(f))[: f.limit]
+
+
+def with_favourites(everything: list[dict], f: Filters, favourites: set[str], find: str = "",
+                    favourites_only: bool = False) -> dict:
+    """The Screener's table: liked pairs pinned on top (even when they fail a filter), then the rest.
+
+    `find` searches every pair the exchange lists (filters don't hide matches), by ticker substring.
+    Each row gets `fav` and `outside` (the filters it fails). `missing` lists liked tickers the exchange
+    doesn't have for this quote.
+    """
+    find = find.strip().upper()
+    key = sort_key(f)
+    have = {r["base"] for r in everything}
+
+    def mark(r, fav):
+        return {**r, "fav": fav, "outside": reasons(r, f)}
+
+    pinned = sorted((r for r in everything if r["base"] in favourites and (not find or find in r["base"])), key=key)
+    if favourites_only:
+        rest = []
+    elif find:
+        rest = sorted((r for r in everything if find in r["base"] and r["base"] not in favourites), key=key)[: f.limit]
+    else:
+        rest = [r for r in screen(everything, f) if r["base"] not in favourites]
+    return {"pinned": [mark(r, True) for r in pinned], "rows": [mark(r, False) for r in rest],
+            "missing": sorted(b for b in favourites if b not in have and (not find or find in b)),
+            "find": find}
 
 
 def all_rows(quote: str) -> list[dict]:
