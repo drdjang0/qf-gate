@@ -102,7 +102,7 @@ ol.steps > li { margin: 6px 0; }
     <li class="sub"><a href="#t-zones">Zones</a></li>
     <li class="sub"><a href="#t-coins">Coins &amp; coin page</a></li>
     <li class="sub"><a href="#t-screener">Screener</a></li>
-    <li class="sub"><a href="#t-scanner">Scanner</a></li>
+    <li class="sub"><a href="#t-scanner">Scanner (tabs, Overview, highs &amp; lows)</a></li>
     <li class="sub"><a href="#t-intel">Intel (AI, news, macro)</a></li>
     <li class="sub"><a href="#t-strategies">Strategies</a></li>
     <li class="sub"><a href="#t-cascades">Cascades</a></li>
@@ -177,8 +177,8 @@ Treat every result as something to test, not a promise.</div>
   <span class="step"><b>Live bot</b>only after the checklist</span>
 </div>
 <ol>
-  <li><b>Find:</b> in the <a href="#t-screener">Screener</a> filter for liquid, moving pairs; press <i>Scan</i> on interesting ones.</li>
-  <li><b>Judge:</b> in the <a href="#t-scanner">Scanner</a>, look at 30–90 days of zones, hotspots and where the coin trades. If it looks tradable, press <i>Add for monitoring</i>.</li>
+  <li><b>Find:</b> in the <a href="#t-screener">Screener</a> filter for liquid, moving pairs, or type a ticker in <i>Find coin</i>; press <i>Scan</i> on interesting ones and ☆ to keep them in your favourites.</li>
+  <li><b>Judge:</b> in the <a href="#t-scanner">Scanner</a>, each coin opens in its own tab. Look at 30–90 days of zones, hotspots, highs &amp; lows and where the coin trades, and keep several coins open side by side on the <i>Overview</i> tab. If one looks tradable, press <i>Add for monitoring</i>.</li>
   <li><b>Add:</b> the <i>Add coin</i> form fetches chain, contract, icon and exchanges automatically; check the chain and Save. History download starts as a job.</li>
   <li><b>Study:</b> on the <a href="#t-market">Market</a> page and its <a href="#t-zones">Zones</a> page, see the day history, PDH/PDL and hotspots.</li>
   <li><b>Ask (optional):</b> press <i>AI brief</i> on the coin for a second opinion with reasoning, levels and risks. Check the <a href="#t-intel">Intel</a> news and macro panel too. A brief is advisory: it never trades.</li>
@@ -266,6 +266,7 @@ Treat every result as something to test, not a promise.</div>
 <p>Filters <b>every spot pair</b> on one exchange, or on all of them combined, using live 24h data (one request per exchange, cached 30 s). Nothing is stored.</p>
 <div class="tablewrap"><table>
 <tr><th>Option</th><th>Meaning / use</th></tr>
+<tr><td><b>Find coin</b></td><td>Type a ticker, or part of one. While you type, the table narrows to matching pairs. Press <b>Enter</b> to search <i>every</i> pair the exchange lists, <b>ignoring the filters</b>: a coin under the minimum volume or over the maximum spread is still found, with a grey tag naming the filter it fails. <i>Clear search</i> returns to the filtered list. If the exchange has no such pair, the page says so.</td></tr>
 <tr><td><b>Exchange</b></td><td>Gate.io, Binance, OKX, Bybit, KuCoin, MEXC, Bitget, or <b>All exchanges (combined)</b>. Changing it reloads the list.</td></tr>
 <tr><td><b>Quote</b></td><td>The currency pairs are priced in, usually <code>USDT</code>.</td></tr>
 <tr><td><b>Min 24h volume</b></td><td>Drop thin markets. Low volume means wide spreads and slippage on every trade. Default is 1,000,000.</td></tr>
@@ -277,6 +278,7 @@ Treat every result as something to test, not a promise.</div>
 <tr><td><b>Blacklist</b></td><td>Comma-separated tickers to hide (e.g. stablecoins <code>USDC,FDUSD</code>). Remembered in your browser.</td></tr>
 <tr><td><b>Sort</b></td><td>Volume, 24h change, volatility (range), tightest spread, or most exchanges (combined mode).</td></tr>
 <tr><td><b>Show</b></td><td>How many rows (1–500).</td></tr>
+<tr><td><b>Favourites only</b></td><td>Hide every pair except your favourites: the Screener becomes a watchlist.</td></tr>
 </table></div>
 <p><b>Combined mode</b> merges pairs by ticker:</p>
 <ul>
@@ -287,12 +289,58 @@ Treat every result as something to test, not a promise.</div>
 </ul>
 <p><b>Row buttons:</b></p>
 <ul>
-  <li><b>Scan</b> opens the Scanner on the same exchange (in combined mode, the top-volume one).</li>
+  <li><b>☆ / ★</b> in front of the pair adds it to, or removes it from, your <a href="#favourites">favourites</a>. It saves at once, without reloading the page.</li>
+  <li><b>Scan</b> opens the coin as a <a href="#t-scanner">Scanner tab</a> on the same exchange (in combined mode, the top-volume one), or switches to its tab if it is already open.</li>
   <li><b>Add coin</b> appears only for tickers Gate.io lists, because coins are traded on Gate.io. Otherwise the row says <i>not on Gate.io</i>, and <i>added</i> means you already have it.</li>
 </ul>
+<h4 id="favourites">Favourites</h4>
+<ul>
+  <li><b>Pinned on top:</b> your favourite pairs come first, on a light amber background, above a thin <i>Other pairs</i> line. The chosen sort applies inside each group.</li>
+  <li><b>Never hidden by a filter:</b> a favourite that fails a filter (say, a quiet day below the minimum volume) still shows, with a grey tag naming the filter. It also doesn't count towards <i>Show</i>.</li>
+  <li><b>Not listed here:</b> if a favourite has no pair on the chosen exchange and quote, a note under the filters names it (with its ★ to remove it).</li>
+  <li><b>Yours only:</b> each user has their own list, matched by ticker + quote, so a favourite is pinned whichever exchange you look at.</li>
+  <li><b>Separate from Add coin:</b> a favourite is just a bookmark. It stores no history and starts no syncing; <i>Add coin</i> is what starts monitoring.</li>
+  <li>The Scanner shows the same ★ next to the coin, and your favourites as chips above its tabs.</li>
+</ul>
+<figure class="shot"><a href="docs/manual/screener-fav.png"><img src="docs/manual/screener-fav.png" alt="The Screener with the Find coin box and Favourites only checkbox; NEAR and OBOL starred and pinned at the top on an amber background, OBOL tagged below min volume and spread too wide, then the other pairs sorted by volume" loading="lazy"></a>
+  <figcaption>Two favourites pinned on top. OBOL fails two filters but stays, with tags saying which; the other pairs follow, sorted by volume.</figcaption></figure>
 
 <h3 id="t-scanner">Scanner: "is this one coin worth monitoring?"</h3>
-<p>A deep look at one coin on any exchange, on demand. History is fetched live and not stored, so bad candidates cost nothing.</p>
+<p>A deep look at a coin on any exchange, on demand. History is fetched live and not stored, so bad candidates cost nothing.
+Several coins can be open at once, <b>one tab per coin</b>, with an <b>Overview</b> tab that compares them all.</p>
+<h4 id="scanner-tabs">Tabs: several coins at once</h4>
+<ul>
+  <li><b>Opening a coin:</b> type it in the <i>Coin</i> box (press <b>+</b> if the box is hidden) and press <i>Open tab</i>. You can also:
+    <ul>
+      <li>press <i>Scan</i> on the <a href="#t-screener">Screener</a>;</li>
+      <li>click a ★ chip under <i>Open a favourite</i>;</li>
+      <li>type another coin in the Coin box <i>inside</i> a tab: it opens as a new tab, and the tab you were in keeps its coin.</li>
+    </ul>
+    If the coin is already open on that exchange, its tab comes to the front instead of opening twice.</li>
+  <li><b>Each tab has its own settings:</b> exchange, period, zone width and the <i>Highs &amp; lows</i> window are kept per tab, so ETH can show 30 days while SOL shows 7.</li>
+  <li><b>Remembered:</b> your open tabs, their order and their settings are saved with your account. After a reload, the next day, or on another computer, the same coins are open. Each user has their own tabs.</li>
+  <li><b>Fast switching:</b> a tab loads the first time you open it, then stays loaded, so switching back is instant. A link to another page from inside a tab (e.g. <i>Add for monitoring</i>) opens in the whole window.</li>
+  <li><b>Reorder and close:</b> drag a tab sideways to move it; <b>×</b> closes it.</li>
+  <li><b>Limit:</b> up to <b>8</b> coins at once. Each tab asks the exchange for candles, so the limit keeps the page fast and within the exchanges' request limits.</li>
+  <li><b>↻ Refresh</b> reloads the tab you are looking at. <b>Auto-refresh 60 s</b> (off by default, remembered in your browser) refreshes only the visible tab, and only while the browser tab is in view.</li>
+  <li><b>Tabs and favourites are separate:</b> tabs are what you watch <i>now</i>; favourites are your long-term list. Closing a tab doesn't unlike the coin, and liking a coin doesn't open a tab.</li>
+</ul>
+<h4 id="scanner-overview">Overview tab</h4>
+<p>One row per open tab, fetched live (prices cached up to 30 s). Click a row to jump to that coin's tab.</p>
+<div class="tablewrap"><table>
+<tr><th>Column</th><th>Meaning</th></tr>
+<tr><td><b>Coin</b></td><td>Pair and the exchange the tab reads from.</td></tr>
+<tr><td><b>Last / 24h</b></td><td>Current price and its change over the last 24 hours.</td></tr>
+<tr><td><b>Today's range</b></td><td>A bar from today's low (left end) to today's high (right end); the dot is the current price. Hover for the two prices.</td></tr>
+<tr><td><b>to PDH / to PDL</b></td><td>How far the price must move to reach the previous day's high or low. Positive = up, negative = down. Hover for the level itself.</td></tr>
+<tr><td><b>Nearest hotspot</b></td><td>The closest band where the coin traded most often over the tab's period: its middle price, rank (#1 = strongest) and distance, or <i>price inside</i>.</td></tr>
+<tr><td><b>Tag</b></td><td><i>near PDH</i> / <i>near PDL</i>: within 0.5% of the level. <i>above PDH</i> / <i>below PDL</i> (red): already past it. The same tag appears on the coin's tab (≈PDH, &gt;PDH, &lt;PDL…), so you see it from any tab. <i>partial</i> means one part couldn't be fetched; hover to see which.</td></tr>
+</table></div>
+<figure class="shot"><a href="docs/manual/scanner-tabs-overview.png"><img src="docs/manual/scanner-tabs-overview.png" alt="The Scanner with tabs for ETH, SOL, NEAR and XRP and the Overview tab open: a table with last price, 24h change, today's range bar, distance to PDH and PDL, and the nearest hotspot for each coin" loading="lazy"></a>
+  <figcaption>The Overview with four coins open. All four sit near today's low, 5–8% under the previous day's high; XRP is 0.54% above its PDL.</figcaption></figure>
+<figure class="shot"><a href="docs/manual/scanner-tabs-coin.png"><img src="docs/manual/scanner-tabs-coin.png" alt="The XRP tab: the Scanner's own form (coin, quote, exchange, period, zone), the favourite star, the period buttons and the 30-day chart with hotspot lines and the High and Low lines" loading="lazy"></a>
+  <figcaption>A coin tab is the full single-coin Scanner, with its own settings under the tab strip.</figcaption></figure>
+<h4>Inside a tab</h4>
 <div class="tablewrap"><table>
 <tr><th>Option</th><th>Meaning</th></tr>
 <tr><td><b>Symbol / Quote</b></td><td>e.g. <code>SOL</code> / <code>USDT</code>.</td></tr>
@@ -315,8 +363,75 @@ Treat every result as something to test, not a promise.</div>
   <li><b>Heatmap.</b></li>
   <li><b>Period stats:</b> change, high/low, range, volume, number of zones and touches, <b>held %</b>, and <b>position in range</b> (0% = at the period low, 100% = at the high).</li>
   <li><b>Where it trades:</b> price, 24h change, volume share and difference from the median price on every exchange. It tells you whether Gate.io is a main market or a thin side venue.</li>
+  <li><b><a href="#scanner-highs-lows">Highs &amp; lows</a>:</b> the high and low of a window you choose (today, 24 hours, the previous day or a run of dates), and how price has behaved around them.</li>
 </ul>
 <p>If the coin looks promising, <b>Add for monitoring</b> opens the Add coin form. From then on it gets stored history, the live feed and trading.</p>
+
+<h4 id="scanner-highs-lows">Highs &amp; lows</h4>
+<p>Below the chart, each tab finds the <b>highest and lowest price of a window</b> and shows how the market treated those levels:
+how often price came back to them, whether they held, and at what time of day they usually form. The two lines also appear on
+the chart (high in green, low in red). All times are in <b>UTC</b>; a day runs 00:00–24:00 UTC.</p>
+<div class="tablewrap"><table>
+<tr><th>Option</th><th>Meaning</th></tr>
+<tr><td><b>Window</b></td><td>
+  <ul style="margin:0;padding-left:18px">
+    <li><b>Today so far:</b> from 00:00 UTC to now.</li>
+    <li><b>Last 24 hours:</b> rolls back 24 hours from now.</li>
+    <li><b>Previous day (PDH / PDL):</b> yesterday 00:00–24:00. Its high and low are the well-known <a href="#glossary">PDH / PDL</a> levels.</li>
+    <li><b>Calendar dates:</b> pick <i>From</i> and <i>To</i> (up to 31 days). The quick buttons <i>Last 7 / 14 / 30 days</i> fill them in for you.</li>
+  </ul></td></tr>
+<tr><td><b>Timeframe</b></td><td>Candle size used: 15m, 30m, 1h or 4h. Smaller candles give more exact times; bigger ones reach further back.</td></tr>
+<tr><td><b>Zone ±%</b></td><td>How close (0.05–5%) price must come to a level to count as a visit, and how wide each cluster is. If the zone is too wide for a quiet window, so that everything falls in one cluster, a yellow note offers a better value (<i>Try ±0.25%</i>): click it.</td></tr>
+</table></div>
+<p><b>What it shows, from top to bottom:</b></p>
+<ul>
+  <li><b>Summary line:</b> the window's <b>Range %</b> (how far the high is above the low), the price now and its <b>position</b> in that range (0% = at the low, 100% = at the high; below 0 or above 100 means the low or high is already broken), and <b>which came first</b>. High then low means the window sold off; low then high means it rallied.</li>
+  <li><b>Cluster tables</b> (green for highs, red for lows):
+    <ul>
+      <li>For calendar dates, one row per day: <b>DH</b> (daily high) and <b>DL</b> (daily low).</li>
+      <li>For the one-day windows (today, 24 hours, previous day), one row per hour (or 4 hours on the 4h timeframe): <b>HH</b> and <b>HL</b>, because a single day has only one daily high and low.</li>
+      <li><i>#</i> counts back from the latest (0 = most recent).</li>
+      <li><i>Cluster range</i> is the level ± the zone.</li>
+      <li><i>Occurrences</i> is how many rows made their high (or low) inside that cluster. A high count means price turned at that level again and again: <b>resistance</b> on the high side, <b>support</b> on the low side.</li>
+      <li>The tables are sorted by price so neighbouring levels sit together; click any column header to sort by it.</li>
+    </ul></li>
+  <li><b>High and Low cards:</b>
+    <ul>
+      <li>the level, when it was made and how far it is from now;</li>
+      <li><b>Visits:</b> separate times price came back within the zone;</li>
+      <li><b>Candles in zone:</b> how long it stayed there;</li>
+      <li><b>Since then</b> (past windows only):
+        <ul>
+          <li><i>not tested since</i>: price never came back;</li>
+          <li><i>tested, held</i>: it came back and turned away;</li>
+          <li><i>broken</i>: a candle closed beyond the level. A broken resistance often becomes support, and the other way round.</li>
+        </ul></li>
+    </ul></li>
+  <li><b>Occurrences in the window:</b> one row per visit, with first and last candle, how many candles, how far into the zone it reached and how it <i>Ended</i>:
+    <ul>
+      <li><i>pushed back</i>: it left the zone away from the level (rejected at a high, bounced at a low);</li>
+      <li><i>broke</i>: it closed beyond the level;</li>
+      <li><i>at the level</i>: it is still inside the zone, undecided.</li>
+    </ul>
+    Several <i>pushed back</i> rows mark a strong level.</li>
+  <li><b>After the window</b> (previous day and calendar dates): the same visits in up to 7 days after the window ended. It shows how the level has been used since; the first <i>broke</i> row is when it failed.</li>
+  <li><b>Each day's high / low, in date order</b> (calendar dates), with the time it was made:
+    <ul>
+      <li><i>higher high</i>: the day's high is above the day before. A run of them is an uptrend.</li>
+      <li><i>lower low</i>: the day's low is below the day before. A run of them is a downtrend.</li>
+    </ul></li>
+  <li><b>Hour of the day the daily high / low was made:</b> one bar per UTC hour; the taller the bar, the more days made their extreme in that hour (hover for the count). Use it to time sells near the usual high hour and buys near the usual low hour.</li>
+</ul>
+<div class="tip"><b>Reading it quickly:</b>
+  <ul>
+    <li>Use a high <i>Occurrences</i> count, several <i>pushed back</i> visits and <i>tested, held</i> to mark levels worth putting a cascade or a target at.</li>
+    <li>A <i>broken</i> PDH with price above it is a breakout. A <i>broken</i> PDL is a breakdown.</li>
+    <li>The <a href="#scanner-overview">Overview</a> flags <i>near / above PDH</i> and <i>near / below PDL</i> for every open tab, so you don't have to check each one.</li>
+  </ul></div>
+<figure class="shot"><a href="docs/manual/scanner-hl-5-days.png"><img src="docs/manual/scanner-hl-5-days.png" alt="Highs and lows for ETH over the last 7 days on 1h candles: daily high and daily low cluster tables, the High and Low cards with visits, the occurrences tables, each day's high and low with higher high and lower low badges, and hour-of-day bars" loading="lazy"></a>
+  <figcaption>ETH, last 7 days. The lows step down (<i>lower low</i> on three days) while the highs peaked on 12-01, so the week sold off. The 12-03 low at 1,480.10 is the first support to watch.</figcaption></figure>
+<figure class="shot"><a href="docs/manual/scanner-hl-2-pd.png"><img src="docs/manual/scanner-hl-2-pd.png" alt="Highs and lows for the previous day: hourly high and low cluster tables and the PDH and PDL cards with Since then" loading="lazy"></a>
+  <figcaption>The previous-day window: hourly HH / HL clusters, and the PDH / PDL cards with what happened to each level since.</figcaption></figure>
 
 <h3 id="t-intel">Intel: news, macro and AI briefs</h3>
 <p>Context and reasoning on top of your data. Nothing here places a trade. News and macro work without any key; AI briefs need an AI provider (see below).</p>
@@ -1297,6 +1412,7 @@ research desk. The idea comes from the open-source TradingAgents project, rebuil
 <div><dt>Calmar ratio</dt><dd>Annual return ÷ max drawdown. <span class="cat">Metrics</span></dd></div>
 <div><dt>Cascade</dt><dd>A buy ladder: several buy levels below the market, one resting at a time, each with its own take-profit sell. See the Cascades section. <span class="cat">Cascades</span></dd></div>
 <div><dt>Chain / Contract address</dt><dd>The blockchain a token lives on, and its unique address there. Together they identify a coin; tickers can clash. <span class="cat">Coins</span></dd></div>
+<div><dt>Cluster (Highs &amp; lows)</dt><dd>A price band (a level ± the zone %) where several daily or hourly highs, or lows, landed. Its <i>Occurrences</i> count is how many did: the higher, the stronger the resistance or support. <span class="cat">Scanner</span></dd></div>
 <div><dt>CoinGecko</dt><dd>Public coin database used for icons and the list of exchanges that list a coin. <span class="cat">Coins</span></dd></div>
 <div><dt>Cooldown</dt><dd>Protection: wait N bars after an exit before entering again. <span class="cat">Protections</span></dd></div>
 <div><dt>Critic (brief)</dt><dd>Optional extra AI call that re-reads a brief's answer against its fact sheet; objections lower the confidence, never the rating. <span class="cat">Intel</span></dd></div>
@@ -1305,6 +1421,7 @@ research desk. The idea comes from the open-source TradingAgents project, rebuil
 <div><dt>Daily AI budget</dt><dd>The most the app may spend on AI calls per day (and the most calls per day). New calls stop once reached. <span class="cat">Intel</span></dd></div>
 <div><dt>Delisted</dt><dd>No longer traded on the exchange. The daily identity check catches it. <span class="cat">Coins</span></dd></div>
 <div><dt>Delta</dt><dd>Taker-buy volume minus taker-sell volume for a bar or day. <span class="cat">Order flow</span></dd></div>
+<div><dt>DH / DL, HH / HL</dt><dd>Daily high / daily low, and hourly high / hourly low: the highest and lowest price of each day or hour, listed in the Scanner's Highs &amp; lows tables. <span class="cat">Scanner</span></dd></div>
 <div><dt>Drawdown / Max drawdown</dt><dd>Fall from a peak in equity; the largest such fall. <span class="cat">Metrics</span></dd></div>
 <div><dt>Dry-run</dt><dd>A bot mode with real live decisions and simulated fills on the real order book. No orders are sent. <span class="cat">Bots</span></dd></div>
 <div><dt>Edge (briefs)</dt><dd>Average of rating direction x alpha over settled briefs; positive means the briefs helped. <span class="cat">Intel</span></dd></div>
@@ -1312,6 +1429,7 @@ research desk. The idea comes from the open-source TradingAgents project, rebuil
 <div><dt>Equity</dt><dd>Cash plus the current value of open positions. <span class="cat">Metrics</span></dd></div>
 <div><dt>Exposure</dt><dd>Total value of open positions. The Control page can cap it. <span class="cat">Risk</span></dd></div>
 <div><dt>Fact sheet</dt><dd>The data an AI brief's agents are given; every number in a brief should come from it. <span class="cat">Intel</span></dd></div>
+<div><dt>Favourite (coin)</dt><dd>A pair you starred (☆) on the Screener or Scanner: pinned on top of the Screener, even past its filters, and offered as a chip on the Scanner. A bookmark only: it stores nothing else. <span class="cat">Screener</span></dd></div>
 <div><dt>Fee (maker / taker)</dt><dd>Taker = an order that fills immediately (market); maker = a resting limit order (often cheaper). Gate spot default is 0.2%. <span class="cat">Costs</span></dd></div>
 <div><dt>FIFO</dt><dd>First in, first out: a sale uses the oldest coins first. The other P&amp;L method on the Portfolio page. <span class="cat">Portfolio</span></dd></div>
 <div><dt>Force exit</dt><dd>Button on a bot page: sell the bot's position now. <span class="cat">Bots</span></dd></div>
@@ -1324,6 +1442,7 @@ research desk. The idea comes from the open-source TradingAgents project, rebuil
 <div><dt>Heartbeat</dt><dd>Regular "I'm alive" signal from the worker and stream that drives the header's green dots. <span class="cat">Services</span></dd></div>
 <div><dt>Heatmap</dt><dd>Grid coloured by how many touches happened per day and price band (Zones), or by result per pair of settings (Sweep). <span class="cat">Zones / Testing</span></dd></div>
 <div><dt>Held / Broke / Inside / Live</dt><dd>Result of a zone touch: closed back where it came from / closed through / closed inside / today, not finished. <span class="cat">Zones</span></dd></div>
+<div><dt>Higher high / Lower low</dt><dd>A day whose high is above the previous day's high, or whose low is below the previous day's low. A run of higher highs is an uptrend; a run of lower lows, a downtrend. <span class="cat">Scanner</span></dd></div>
 <div><dt>Hit rate (briefs)</dt><dd>How often directional briefs were right: alpha had the sign of the rating. <span class="cat">Intel</span></dd></div>
 <div><dt>Horizon (brief)</dt><dd>How far ahead a brief looks (24 h by default), and when it is scored. <span class="cat">Intel</span></dd></div>
 <div><dt>Hotspot</dt><dd>A price band revisited on the most distinct days. These are the strongest recurring levels. <span class="cat">Zones</span></dd></div>
@@ -1346,6 +1465,7 @@ research desk. The idea comes from the open-source TradingAgents project, rebuil
 <div><dt>Order book</dt><dd>All resting buy (bid) and sell (ask) orders at each price. <span class="cat">Market</span></dd></div>
 <div><dt>Order flow</dt><dd>Who was aggressive: taker buyers vs taker sellers. See Delta and CVD. <span class="cat">Order flow</span></dd></div>
 <div><dt>Outside text</dt><dd>Headlines and prediction-market questions written by others. Fenced off for the AI as data, never instructions; their numbers never verify a claim. <span class="cat">Intel</span></dd></div>
+<div><dt>Overview (Scanner)</dt><dd>The Scanner's first tab: one row per open coin with price, 24h change, today's range, distance to PDH / PDL and the nearest hotspot, tagged when near or past PDH / PDL. <span class="cat">Scanner</span></dd></div>
 <div><dt>Paper trading</dt><dd>Running a strategy on live bars with simulated fills at modelled prices. <span class="cat">Testing</span></dd></div>
 <div><dt>Partial take-profit</dt><dd>Selling part of a position at a profit level and letting the rest run. <span class="cat">Exits</span></dd></div>
 <div><dt>PDH / PDL</dt><dd>Previous day's high / previous day's low (UTC day by default). Key reference levels. <span class="cat">Levels</span></dd></div>
@@ -1369,6 +1489,7 @@ research desk. The idea comes from the open-source TradingAgents project, rebuil
 <div><dt>ROI target / decay</dt><dd>Take profit at a % gain; with decay, the target falls over time toward break-even. <span class="cat">Exits</span></dd></div>
 <div><dt>Scale in</dt><dd>Adding to a position at lower prices in fixed steps. <span class="cat">Sizing</span></dd></div>
 <div><dt>Scanner</dt><dd>On-demand deep analysis of one coin on any exchange, with nothing stored. <span class="cat">Tabs</span></dd></div>
+<div><dt>Scanner tab</dt><dd>One coin open on the Scanner, with its own exchange, period, zone and highs &amp; lows settings. Up to 8, saved with your account. <span class="cat">Scanner</span></dd></div>
 <div><dt>Scenarios (brief)</dt><dd>Bull / base / bear cases with a trigger, a price level and a rough chance; checked against the fact sheet. <span class="cat">Intel</span></dd></div>
 <div><dt>Scorecard (briefs)</dt><dd>How settled AI briefs did per rating and per coin: return, alpha vs BTC, hit rate, edge. <span class="cat">Intel</span></dd></div>
 <div><dt>Screener</dt><dd>Filtered list of every pair on one exchange or all combined. <span class="cat">Tabs</span></dd></div>
@@ -1398,6 +1519,7 @@ research desk. The idea comes from the open-source TradingAgents project, rebuil
 <div><dt>Trade journal</dt><dd>Hindsight review of closed trades: excursions, what price did after each exit, a verdict per exit and lessons. <span class="cat">Journal</span></dd></div>
 <div><dt>Trailing stop</dt><dd>A stop that follows price up at a set distance below the highest price. <span class="cat">Exits</span></dd></div>
 <div><dt>Verify (identity)</dt><dd>Checking the chain + contract against Gate.io's currency list. <span class="cat">Coins</span></dd></div>
+<div><dt>Visit (Highs &amp; lows)</dt><dd>One run of candles that came within the zone of a high or low. It ends as <i>pushed back</i>, <i>broke</i> or <i>at the level</i>. <span class="cat">Scanner</span></dd></div>
 <div><dt>Walk-forward</dt><dd>Repeatedly choosing settings on a past window and testing on the next one. <span class="cat">Testing</span></dd></div>
 <div><dt>Warm-up</dt><dd>History a strategy needs before it can decide (e.g. 30 days for zones). The warm-up check verifies it is respected. <span class="cat">Testing</span></dd></div>
 <div><dt>WebSocket</dt><dd>A live connection where the exchange pushes data as it happens. Used by the stream. <span class="cat">Services</span></dd></div>
