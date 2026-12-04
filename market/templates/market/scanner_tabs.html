@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+{% block title %}Scanner · QF-gate{% endblock %}
+{% block main_attrs %} style="max-width:1400px"{% endblock %}
+{% block head %}<style>
+  .st-strip { display:flex; flex-wrap:wrap; gap:2px; align-items:flex-end; border-bottom:1px solid var(--line); margin-top:12px; }
+  .st-tab { display:flex; gap:6px; align-items:center; padding:7px 12px; border:1px solid var(--line); border-bottom:0;
+            border-radius:8px 8px 0 0; background:var(--bg); color:var(--muted); cursor:pointer; user-select:none; font-size:14px; }
+  .st-tab.active { background:var(--card); color:var(--ink); font-weight:600; position:relative; top:1px; }
+  .st-tab .x { border:0; background:none; color:var(--muted); cursor:pointer; padding:0 0 0 2px; font-size:13px; }
+  .st-tab .x:hover { color:var(--err); }
+  .st-tab .ex { font-size:11px; color:var(--muted); font-weight:400; }
+  .st-tab .al { font-size:10px; padding:0 5px; border-radius:99px; background:#d97706; color:#fff; font-weight:600; }
+  .st-tab.dragging { opacity:.4; }
+  .st-add { margin-left:4px; }
+  .st-tools { margin-left:auto; display:flex; gap:10px; align-items:center; padding-bottom:6px; font-size:13px; }
+  .st-panel { display:none; }
+  .st-panel.active { display:block; }
+  .st-panel iframe { width:100%; border:0; min-height:600px; display:block; }
+  #st-open { display:none; gap:8px; align-items:flex-end; flex-wrap:wrap; margin-top:10px; }
+  #st-open.show { display:flex; }
+  #st-open p { margin:0; }
+  .ov-bar { position:relative; height:6px; background:var(--line); border-radius:3px; min-width:110px; }
+  .ov-bar i { position:absolute; top:-3px; width:12px; height:12px; border-radius:50%; background:var(--accent); }
+  .ov-row { cursor:pointer; }
+  .ov-row:hover td { background:color-mix(in srgb, var(--accent) 6%, transparent); }
+  .ov-al { font-size:12px; padding:1px 8px; border-radius:99px; background:color-mix(in srgb, #f59e0b 18%, transparent); color:#b45309; white-space:nowrap; }
+  .ov-al.out { background:color-mix(in srgb, #dc2626 14%, transparent); color:var(--err); }
+  .explain { font-size:12px; color:var(--muted); background:var(--bg); border-left:3px solid var(--accent); padding:8px 10px; margin-top:10px; }
+</style>{% endblock %}
+{% block content %}
+<div class="card" style="padding-bottom:0">
+  <h2 style="margin:0">Scanner <span class="muted" style="font-size:14px">a tab per coin, each with its own settings; nothing is stored but your open tabs</span></h2>
+  {% csrf_token %}
+  <form id="st-open" method="get" action="{% url 'market:scanner' %}"{% if not tabs %} class="show"{% endif %}>
+    <p><label>Coin</label><input type="text" name="symbol" placeholder="e.g. SOL" style="width:110px" autocomplete="off" {% if not tabs %}autofocus{% endif %}></p>
+    <p><label>Quote</label><input type="text" name="quote" value="{{ quote }}" style="width:80px"></p>
+    <p><label>Exchange</label><select name="exchange">{% for k, n in exchanges %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></p>
+    <p><button class="btn primary">Open tab</button></p>
+    <p class="muted" style="font-size:12px;align-self:center">Up to {{ max_tabs }} coins at once.</p>
+  </form>
+  {% if favourites %}<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px">
+    <span class="muted" style="font-size:12px">Open a favourite:</span>
+    {% for s, q in favourites %}<a class="fav-chip" data-open="{{ s }}" data-quote="{{ q }}" href="?symbol={{ s }}&quote={{ q }}">★ {{ s }}{% if q != quote %}/{{ q }}{% endif %}</a>{% endfor %}
+  </div>{% endif %}
+  <p id="st-msg" class="warn" style="display:none;margin:8px 0 0"></p>
+  <div class="st-strip" id="st-strip">
+    <div class="st-tab" data-tab="overview" title="Every open coin at a glance">▤ Overview</div>
+    {% for t in tabs %}<div class="st-tab" data-tab="{{ t.id }}" draggable="true" title="{{ t.symbol }}/{{ t.quote }} on {{ t.exchange }}: drag to reorder"><span>{{ t.symbol }}</span>{% if t.quote != quote %}<span class="ex">/{{ t.quote }}</span>{% endif %}{% if t.exchange != "gate" %}<span class="ex">{{ t.exchange }}</span>{% endif %}<span class="al" hidden></span><button class="x" type="button" title="Close {{ t.symbol }}" aria-label="Close {{ t.symbol }}">×</button></div>{% endfor %}
+    <button class="btn st-add" id="st-add" type="button" title="Open another coin">+</button>
+    <div class="st-tools">
+      <label style="display:flex;gap:5px;align-items:center;margin:0"><input type="checkbox" id="st-auto" style="width:auto"> Auto-refresh 60 s</label>
+      <button class="btn" type="button" id="st-refresh" title="Reload the tab you are looking at">↻ Refresh</button>
+    </div>
+  </div>
+</div>
+
+<div id="st-panels">
+  <div class="st-panel card" data-panel="overview">
+    {% if tabs %}
+    <div class="scroll"><table>
+      <thead><tr><th>Coin</th><th class="num">Last</th><th class="num">24h</th><th>Today's range (low → high)</th><th class="num">to PDH</th><th class="num">to PDL</th><th>Nearest hotspot</th><th></th></tr></thead>
+      <tbody id="ov-body"><tr><td colspan="8" class="muted">Loading…</td></tr></tbody>
+    </table></div>
+    <p class="muted" id="ov-time" style="font-size:12px;margin:6px 0 0"></p>
+    {% else %}
+    <p class="muted" style="margin:0">Type a coin (e.g. SOL, PEPE, ARB) above and press <i>Open tab</i>, or open a coin from the
+      <a href="{% url 'market:screener' %}">Screener</a> with its Scan button. Each coin gets its own tab; this Overview then lists them all.</p>
+    {% endif %}
+    <div class="explain"><b>What this board shows:</b> one row per open tab, fetched live.
+      <i>Last</i> and <i>24h</i> are the current price and its change over 24 hours. <i>Today's range</i> places the price
+      between today's low (left end) and high (right end). <i>to PDH / to PDL</i> is how far the price must move to reach the
+      previous day's high or low (PDH / PDL): a positive number means up, a negative one down. <i>Nearest hotspot</i> is the
+      closest price band where the coin traded most often over the tab's period (#1 = strongest). A tag marks a coin within
+      0.5% of its PDH / PDL, or past it; the same tag appears on its tab. Click a row to open that coin's tab.</div>
+  </div>
+  {% for t in tabs %}<div class="st-panel" data-panel="{{ t.id }}"><iframe data-src="{{ t.src }}" title="{{ t.symbol }} scan"></iframe></div>{% endfor %}
+</div>
+
+<script>
+(function () {
+  const strip = document.getElementById('st-strip'), panels = document.getElementById('st-panels');
+  const msg = document.getElementById('st-msg'), openForm = document.getElementById('st-open');
+  const csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+  const base = '{% url "market:scanner" %}', QUOTE = '{{ quote|escapejs }}';
+  const URLS = { open: '{% url "market:scanner_tab_open" %}', order: '{% url "market:scanner_tab_order" %}',
+                 overview: '{% url "market:scanner_overview" %}',
+                 close: (id) => base + 'tabs/' + id + '/close/', save: (id) => base + 'tabs/' + id + '/save/' };
+  let active = null, overviewLoaded = false;
+
+  const post = (url, data) => fetch(url, { method: 'POST', headers: { 'X-CSRFToken': csrf, 'Accept': 'application/json' },
+                                           body: new URLSearchParams(data) }).then(async (r) => ({ ok: r.ok, data: await r.json() }));
+  const say = (text) => { msg.textContent = text; msg.style.display = text ? '' : 'none'; };
+  const tabEl = (id) => strip.querySelector('.st-tab[data-tab="' + id + '"]');
+  const panelEl = (id) => panels.querySelector('.st-panel[data-panel="' + id + '"]');
+
+  function fitFrame(frame) {
+    try {
+      const doc = frame.contentDocument;
+      const fit = () => { frame.style.height = Math.max(600, doc.documentElement.scrollHeight) + 'px'; };
+      fit();
+      if (window.ResizeObserver) { frame._ro = new ResizeObserver(fit); frame._ro.observe(doc.body); }
+    } catch (e) {}
+  }
+
+  function wireFrame(id, frame) {
+    frame.addEventListener('load', () => {
+      if (frame._ro) frame._ro.disconnect();
+      fitFrame(frame);
+      try {  // remember the settings this tab was last viewed with
+        const q = frame.contentWindow.location.search.replace(/^\?/, '').split('&').filter((p) => p && !p.startsWith('embed=')).join('&');
+        if (q && q !== frame.dataset.saved) { frame.dataset.saved = q; post(URLS.save(id), { query: q }); }
+      } catch (e) {}
+    });
+  }
+
+  function activate(id) {
+    id = String(id);
+    if (!tabEl(id)) id = 'overview';
+    active = id;
+    strip.querySelectorAll('.st-tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === id));
+    panels.querySelectorAll('.st-panel').forEach((p) => p.classList.toggle('active', p.dataset.panel === id));
+    const frame = panelEl(id) && panelEl(id).querySelector('iframe');
+    if (frame && !frame.getAttribute('src')) { wireFrame(id, frame); frame.src = frame.dataset.src; }  // load on first view
+    if (id === 'overview' && !overviewLoaded) loadOverview();
+    history.replaceState(null, '', base + '?tab=' + id);
+    try { localStorage.setItem('qf-scanner-tab', id); } catch (e) {}
+  }
+
+  function addTab(t) {
+    const div = document.createElement('div');
+    div.className = 'st-tab'; div.dataset.tab = t.id; div.draggable = true;
+    div.title = t.symbol + '/' + t.quote + ' on ' + t.exchange + ': drag to reorder';
+    div.innerHTML = '<span></span>' + (t.quote !== QUOTE ? '<span class="ex">/' + t.quote + '</span>' : '') +
+      (t.exchange !== 'gate' ? '<span class="ex">' + t.exchange + '</span>' : '') +
+      '<span class="al" hidden></span><button class="x" type="button" title="Close">×</button>';
+    div.firstChild.textContent = t.symbol;
+    strip.insertBefore(div, document.getElementById('st-add'));
+    wireDrag(div);
+    const p = document.createElement('div');
+    p.className = 'st-panel'; p.dataset.panel = t.id;
+    const f = document.createElement('iframe'); f.dataset.src = t.src; f.title = t.symbol + ' scan';
+    p.appendChild(f); panels.appendChild(p);
+  }
+
+  async function openTab(symbol, quote, exchange) {
+    say('');
+    const r = await post(URLS.open, { symbol, quote: quote || QUOTE, exchange: exchange || 'gate' });
+    if (!r.ok) { say(r.data.error || 'Could not open that coin.'); return; }
+    if (!tabEl(r.data.id)) {
+      if (!document.getElementById('ov-body')) { location.href = base + '?tab=' + r.data.id; return; }  // first tab: full page
+      addTab(r.data);
+    }
+    overviewLoaded = false;
+    activate(r.data.id);
+  }
+  window.qfScannerTabs = { open: openTab };
+
+  async function closeTab(id) {
+    await post(URLS.close(id), {});
+    const t = tabEl(id);
+    const next = (t.nextElementSibling && t.nextElementSibling.dataset.tab) ? t.nextElementSibling : t.previousElementSibling;
+    t.remove(); panelEl(id).remove();
+    overviewLoaded = false;
+    if (active === String(id)) activate(next ? next.dataset.tab : 'overview');
+  }
+
+  strip.addEventListener('click', (ev) => {
+    const t = ev.target.closest('.st-tab');
+    if (!t) return;
+    if (ev.target.closest('.x')) { ev.stopPropagation(); closeTab(t.dataset.tab); } else activate(t.dataset.tab);
+  });
+  document.getElementById('st-add').addEventListener('click', () => {
+    openForm.classList.toggle('show');
+    if (openForm.classList.contains('show')) openForm.symbol.focus();
+  });
+  openForm.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const sym = openForm.symbol.value.trim();
+    if (!sym) { say('Enter a ticker, e.g. SOL'); return; }
+    openTab(sym, openForm.quote.value, openForm.exchange.value);
+    openForm.symbol.value = '';
+  });
+  document.querySelectorAll('[data-open]').forEach((a) => a.addEventListener('click', (ev) => {
+    ev.preventDefault(); openTab(a.dataset.open, a.dataset.quote, 'gate');
+  }));
+
+  // drag to reorder
+  let dragging = null;
+  function wireDrag(t) {
+    t.addEventListener('dragstart', () => { dragging = t; t.classList.add('dragging'); });
+    t.addEventListener('dragend', () => {
+      t.classList.remove('dragging'); dragging = null;
+      const ids = [...strip.querySelectorAll('.st-tab[draggable=true]')].map((x) => x.dataset.tab);
+      post(URLS.order, { ids: ids.join(',') });
+    });
+    t.addEventListener('dragover', (ev) => {
+      ev.preventDefault();
+      if (!dragging || dragging === t) return;
+      const r = t.getBoundingClientRect();
+      strip.insertBefore(dragging, ev.clientX < r.left + r.width / 2 ? t : t.nextSibling);
+    });
+  }
+  strip.querySelectorAll('.st-tab[draggable=true]').forEach(wireDrag);
+
+  // overview board
+  const fp = (x) => x == null ? '–' : (x >= 1000 ? x.toLocaleString(undefined, { maximumFractionDigits: 2 })
+                                                : String(Number(Number(x).toPrecision(5))));
+  const pc = (x, sign) => x == null ? '–' : (sign && x > 0 ? '+' : '') + x.toFixed(2) + '%';
+  async function loadOverview(quiet) {
+    const body = document.getElementById('ov-body');
+    let data;
+    try {
+      const res = await fetch(URLS.overview, { headers: { 'Accept': 'application/json' } });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      data = await res.json();
+    } catch (e) {
+      if (body && !quiet) body.innerHTML = '<tr><td colspan="8" class="err">Could not load the overview (' + e.message + '). Press Refresh to try again.</td></tr>';
+      return;
+    }
+    strip.querySelectorAll('.st-tab .al').forEach((a) => { a.hidden = true; });
+    data.rows.forEach((r) => {
+      const al = tabEl(r.id) && tabEl(r.id).querySelector('.al');
+      if (al && r.alert) { al.hidden = false; al.textContent = r.alert.replace('near ', '≈').replace('above ', '>').replace('below ', '<'); al.title = r.alert; }
+    });
+    if (!body || (quiet && active !== 'overview')) return;
+    overviewLoaded = true;
+    body.innerHTML = '';
+    data.rows.forEach((r) => {
+      const tr = document.createElement('tr'); tr.className = 'ov-row'; tr.dataset.tab = r.id;
+      const pos = r.pos_pct == null ? null : Math.min(100, Math.max(0, r.pos_pct));
+      const hot = r.hotspot ? fp(r.hotspot.mid) + ' (#' + r.hotspot.rank + ', ' + (r.hotspot.here ? 'price inside' : pc(r.hotspot.dist, true)) + ')' : '–';
+      tr.innerHTML = '<td><b></b> <span class="muted" style="font-size:12px"></span></td>' +
+        '<td class="num mono">' + fp(r.last) + '</td>' +
+        '<td class="num ' + (r.change_pct == null ? '' : r.change_pct >= 0 ? 'ok' : 'err') + '">' + pc(r.change_pct, true) + '</td>' +
+        '<td title="low ' + fp(r.today_low) + ' · high ' + fp(r.today_high) + '">' + (pos == null ? '–' : '<div class="ov-bar"><i style="left:calc(' + pos + '% - 6px)"></i></div>') + '</td>' +
+        '<td class="num" title="PDH ' + fp(r.pdh) + '">' + pc(r.to_pdh_pct, true) + '</td>' +
+        '<td class="num" title="PDL ' + fp(r.pdl) + '">' + pc(r.to_pdl_pct, true) + '</td>' +
+        '<td>' + hot + '</td>' +
+        '<td>' + (r.alert ? '<span class="ov-al' + (/above|below/.test(r.alert) ? ' out' : '') + '">' + r.alert + '</span>' : '') +
+        (r.errors.length ? ' <span class="badge warn">partial</span>' : '') + '</td>';
+      tr.querySelector('b').textContent = r.symbol + '/' + r.quote;
+      tr.querySelector('span.muted').textContent = r.exchange_name;
+      if (r.errors.length) tr.querySelector('.badge').title = r.errors.join('; ');
+      tr.addEventListener('click', () => activate(r.id));
+      body.appendChild(tr);
+    });
+    if (!data.rows.length) body.innerHTML = '<tr><td colspan="8" class="muted">No coins open.</td></tr>';
+    document.getElementById('ov-time').textContent = 'Updated ' + new Date().toLocaleTimeString() + '. Prices are cached up to 30 s.';
+  }
+
+  function refresh() {
+    if (active === 'overview') { loadOverview(); return; }
+    const f = panelEl(active) && panelEl(active).querySelector('iframe');
+    if (f && f.getAttribute('src')) { try { f.contentWindow.location.reload(); } catch (e) { f.src = f.src; } }
+  }
+  document.getElementById('st-refresh').addEventListener('click', refresh);
+  const auto = document.getElementById('st-auto');
+  try { auto.checked = localStorage.getItem('qf-scanner-auto') === '1'; } catch (e) {}
+  auto.addEventListener('change', () => { try { localStorage.setItem('qf-scanner-auto', auto.checked ? '1' : '0'); } catch (e) {} });
+  setInterval(() => {
+    if (!auto.checked || document.hidden) return;
+    refresh();
+    if (active !== 'overview') loadOverview(true);  // keep the tab tags current
+  }, 60000);
+
+  let start = '{{ active|escapejs }}';
+  if (!start) { try { start = localStorage.getItem('qf-scanner-tab') || ''; } catch (e) {} }
+  activate(start || 'overview');
+  if (active !== 'overview' && strip.querySelector('.st-tab[draggable=true]')) loadOverview(true);  // tab tags
+})();
+</script>
+{% endblock %}

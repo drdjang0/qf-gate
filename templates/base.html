@@ -22,6 +22,7 @@
     header nav > a.here { background:var(--bg); color:var(--accent); box-shadow:inset 0 -2px 0 var(--accent); }
     header nav .pm { margin-left:8px; }
     main { max-width:1200px; margin:0 auto; padding:16px; }
+    main.embed { max-width:none !important; padding:0 1px !important; }
     a { color:var(--accent); }
     .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:16px; }
     table { width:100%; border-collapse:collapse; }
@@ -87,7 +88,7 @@
   </style>
 </head>
 <body>
-<header>
+{% if not embed %}<header>
   <a class="brand" href="{% url 'market:coin_list' %}">QF-gate</a>
   {% if user.is_authenticated %}
   <span class="svc" title="Background worker (run_worker)"><i class="dot {% if svc_worker_ok %}on{% endif %}"></i>worker{% if svc_queue %} · {{ svc_queue }} queued{% endif %}</span>
@@ -117,8 +118,8 @@
     </details>
   </nav>
   {% endif %}
-</header>
-<main{% block main_attrs %}{% endblock %}>
+</header>{% endif %}
+<main{% block main_attrs %}{% endblock %}{% if embed %} class="embed"{% endif %}>
   {% if messages %}<ul class="messages">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
   {% block content %}{% endblock %}
 </main>

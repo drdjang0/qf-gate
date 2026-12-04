@@ -16,14 +16,15 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_GET, require_POST
 from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 
 from .exchanges.base import ExchangeError
 from .exchanges.gate import get_client
 from .forms import CoinForm
-from .models import Coin, FavouriteCoin, Job
-from .services import chart, coininfo, compare, gaps, jobs, live, scanner, screener, zones
+from .models import Coin, FavouriteCoin, Job, ScannerTab
+from .services import chart, coininfo, compare, gaps, jobs, live, scanner, scanner_tabs, screener, zones
 from .services.history import daily_history, summarize
 from .services.export import build_workbook, build_zones_workbook
 from .services.levels import levels_with_previous
@@ -514,8 +515,95 @@ def coin_enrich(request, pk: int):
     return redirect("market:coin_detail", pk=pk)
 
 
+def _is_embed(request) -> bool:
+    """A Scanner page shown inside one of the Scanner's coin tabs (an iframe), not the tab workspace itself."""
+    return request.GET.get("embed") == "1" or request.headers.get("Sec-Fetch-Dest") == "iframe"
+
+
 @login_required
+@xframe_options_sameorigin
 def scanner_page(request):
+    """The Scanner: a tab per open coin plus an overview. Inside a tab (embed) it analyses one coin, as before.
+
+    /scanner/?symbol=X (old links, the Screener's Scan button) opens X as a tab, or switches to it.
+    """
+    if not _is_embed(request):
+        if request.GET.get("symbol"):
+            tab, _created, err = scanner_tabs.open_tab(
+                request.user, request.GET["symbol"], request.GET.get("quote") or settings.MARKET["DEFAULT_QUOTE"],
+                request.GET.get("exchange") or "gate", request.GET.urlencode())
+            if err:
+                messages.warning(request, err)
+            return redirect(f"{reverse('market:scanner')}?tab={tab.id if tab else 'overview'}")
+        return _scanner_workspace(request)
+    return _scanner_single(request)
+
+
+def _scanner_workspace(request):
+    from .exchanges.public import EXCHANGES
+
+    tabs = list(ScannerTab.objects.filter(user=request.user))
+    base = reverse("market:scanner")
+    for t in tabs:
+        t.src = f"{base}?embed=1&{t.query}"
+    active = request.GET.get("tab") or ""
+    if active != "overview" and not any(str(t.id) == active for t in tabs):
+        active = ""  # the page script picks the last one used (this browser), else the overview
+    return render(request, "market/scanner_tabs.html", {
+        "tabs": tabs, "active": active, "max_tabs": scanner_tabs.MAX_TABS,
+        "quote": settings.MARKET["DEFAULT_QUOTE"], "exchanges": [(k, e.name) for k, e in EXCHANGES.items()],
+        "favourites": list(FavouriteCoin.objects.filter(user=request.user).values_list("symbol", "quote"))})
+
+
+def _tab_json(tab) -> dict:
+    return {"id": tab.id, "symbol": tab.symbol, "quote": tab.quote, "exchange": tab.exchange,
+            "src": f"{reverse('market:scanner')}?embed=1&{tab.query}"}
+
+
+@login_required
+@require_POST
+def scanner_tab_open(request):
+    """Open a coin as a tab (or switch to it if it is open). JSON for the page script."""
+    tab, created, err = scanner_tabs.open_tab(
+        request.user, request.POST.get("symbol", ""), request.POST.get("quote") or settings.MARKET["DEFAULT_QUOTE"],
+        request.POST.get("exchange") or "gate", request.POST.get("query", ""))
+    if err:
+        return JsonResponse({"error": err}, status=400)
+    return JsonResponse({**_tab_json(tab), "created": created})
+
+
+@login_required
+@require_POST
+def scanner_tab_close(request, pk: int):
+    ScannerTab.objects.filter(user=request.user, pk=pk).delete()
+    return JsonResponse({"closed": pk})
+
+
+@login_required
+@require_POST
+def scanner_tab_save(request, pk: int):
+    """Remember the settings a tab was last viewed with (exchange, period, zone, window)."""
+    tab = get_object_or_404(ScannerTab, user=request.user, pk=pk)
+    scanner_tabs.save_query(tab, request.POST.get("query", ""))
+    return JsonResponse(_tab_json(tab))
+
+
+@login_required
+@require_POST
+def scanner_tab_order(request):
+    ids = [int(i) for i in request.POST.get("ids", "").split(",") if i.strip().isdigit()]
+    scanner_tabs.reorder(request.user, ids)
+    return JsonResponse({"ok": True})
+
+
+@login_required
+@require_GET
+def scanner_overview_json(request):
+    """One row per open tab: price, 24h change, today's range, distance to the previous day's high / low, hotspot."""
+    return JsonResponse({"rows": scanner_tabs.overview(request.user), "near_pct": scanner_tabs.NEAR_PCT})
+
+
+def _scanner_single(request):
     """Analyse any coin on any supported exchange on demand (nothing stored); add it if it looks promising."""
     from .exchanges.public import EXCHANGES
 
@@ -531,7 +619,8 @@ def scanner_page(request):
     ctx = {"symbol": symbol, "quote": quote, "exchange": exchange, "days": days, "width": width,
            "exchanges": [(k, e.name) for k, e in EXCHANGES.items()],
            "periods": [(d, label) for d, (label, _iv) in scanner.PERIODS.items()], "r": None, "where": [], "error": "",
-           "favourites": list(FavouriteCoin.objects.filter(user=request.user).values_list("symbol", "quote"))}
+           "favourites": list(FavouriteCoin.objects.filter(user=request.user).values_list("symbol", "quote")),
+           "embed": _is_embed(request)}
     ctx["is_favourite"] = (symbol, quote) in ctx["favourites"]
     if symbol:
         try:

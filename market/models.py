@@ -306,3 +306,24 @@ class FavouriteCoin(models.Model):
     @classmethod
     def symbols_for(cls, user, quote: str) -> set[str]:
         return set(cls.objects.filter(user=user, quote=quote.upper()).values_list("symbol", flat=True))
+
+
+class ScannerTab(models.Model):
+    """One open coin on a user's Scanner (a tab). Separate from favourites: what is watched right now.
+
+    `query` keeps the tab's own Scanner settings (exchange, period, zone, highs & lows window) as a query string.
+    """
+
+    user = models.ForeignKey("auth.User", on_delete=models.CASCADE, related_name="scanner_tabs")
+    symbol = models.CharField(max_length=32)
+    quote = models.CharField(max_length=16, default="USDT")
+    exchange = models.CharField(max_length=16, default="gate")
+    query = models.CharField(max_length=500, blank=True)
+    position = models.PositiveIntegerField(default=0)
+    opened_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["position", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.user} tab {self.symbol}/{self.quote} @ {self.exchange}"

@@ -94,6 +94,6 @@ class FavouriteViewTests(TestCase):
         with mock.patch("market.services.scanner.scan", return_value={"listed": True, "stats": None}), \
                 mock.patch("market.services.scanner.where_it_trades", return_value=[]), \
                 mock.patch("market.services.extremes.public.candles", return_value=None):
-            page = self.client.get(reverse("market:scanner"), {"symbol": "ETH", "quote": "USDT"}).content.decode()
+            page = self.client.get(reverse("market:scanner"), {"symbol": "ETH", "quote": "USDT", "embed": "1"}).content.decode()
         self.assertIn("ETH is in your favourites", page)
-        self.assertIn("fav-chip active", page)
+        self.assertNotIn('class="fav-chip', page)  # inside a tab: the chips live on the tab workspace instead

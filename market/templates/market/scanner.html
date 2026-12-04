@@ -45,8 +45,8 @@
 </style>{% endblock %}
 {% block content %}
 <div class="card">
-  <h2 style="margin-top:0">Scanner <span class="muted" style="font-size:14px">analyse any coin on any exchange, nothing is stored</span></h2>
-  <form method="get" class="bar">
+  {% if not embed %}<h2 style="margin-top:0">Scanner <span class="muted" style="font-size:14px">analyse any coin on any exchange, nothing is stored</span></h2>{% endif %}
+  <form method="get" class="bar" id="scan-form">{% if embed %}<input type="hidden" name="embed" value="1">{% endif %}
     <p><label>Coin</label><input type="text" name="symbol" value="{{ symbol }}" placeholder="e.g. SOL" style="width:110px" autofocus></p>
     <p><label>Quote</label><input type="text" name="quote" value="{{ quote }}" style="width:80px"></p>
     <p><label>Exchange</label><select name="exchange">{% for k, n in exchanges %}<option value="{{ k }}"{% if k == exchange %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></p>
@@ -56,7 +56,7 @@
   </form>
   {% if favourites or symbol %}<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px">
     {% if symbol %}<span style="margin-right:6px">{% include "market/_fav_star.html" with sym=symbol q=quote on=is_favourite %}<span class="muted" style="font-size:13px">{% if is_favourite %}{{ symbol }} is in your favourites{% else %}Add {{ symbol }} to favourites{% endif %}</span></span>{% endif %}
-    {% if favourites %}<span class="muted" style="font-size:12px">Favourites:</span>
+    {% if favourites and not embed %}<span class="muted" style="font-size:12px">Favourites:</span>
       {% for s, q in favourites %}<a class="fav-chip{% if s == symbol and q == quote %} active{% endif %}" href="?symbol={{ s }}&quote={{ q }}&exchange={{ exchange }}&days={{ days }}&width={{ width }}">★ {{ s }}{% if q != quote %}/{{ q }}{% endif %}</a>{% endfor %}{% endif %}
   </div>{% endif %}
   {% if symbol %}<div class="seg" style="margin-top:10px">{% for d, label in periods %}<a href="?symbol={{ symbol }}&quote={{ quote }}&exchange={{ exchange }}&days={{ d }}&width={{ width }}"{% if d == days %} class="active"{% endif %}>{{ label }}</a>{% endfor %}</div>{% endif %}
@@ -195,4 +195,30 @@
   <a href="{% url 'market:screener' %}">Screener</a> with its Scan button.</div>
 {% endif %}
 {% if symbol %}{% if request.GET.from == "screener" %}{% include "intel/_card_loader.html" with i_symbol=symbol i_quote=quote i_exchange=exchange i_coin=existing.pk i_source="screener" %}{% else %}{% include "intel/_card_loader.html" with i_symbol=symbol i_quote=quote i_exchange=exchange i_coin=existing.pk i_source="scanner" %}{% endif %}{% endif %}
+{% if embed %}
+<script>
+(function () {
+  // Inside a Scanner tab: Scanner links stay in the tab, links to other pages open in the whole window,
+  // and typing another coin opens it as a new tab (this tab keeps its coin).
+  const inTab = window.parent !== window && window.parent.qfScannerTabs;
+  document.querySelectorAll('a[href]').forEach((a) => {
+    const h = a.getAttribute('href');
+    if (h.startsWith('?')) { if (!/[?&]embed=1/.test(h)) a.setAttribute('href', h + '&embed=1'); }
+    else if (!a.target && !h.startsWith('#') && !h.startsWith('javascript:')) a.target = '_top';
+  });
+  document.querySelectorAll('form[method="get"], form:not([method])').forEach((f) => {
+    if (!f.querySelector('[name=embed]')) { const i = document.createElement('input'); i.type = 'hidden'; i.name = 'embed'; i.value = '1'; f.appendChild(i); }
+  });
+  const form = document.getElementById('scan-form');
+  if (inTab && form) form.addEventListener('submit', (ev) => {
+    const sym = (form.symbol.value || '').trim().toUpperCase();
+    if (sym && sym !== '{{ symbol|escapejs }}') {
+      ev.preventDefault();
+      window.parent.qfScannerTabs.open(sym, form.quote.value, form.exchange.value);
+      form.symbol.value = '{{ symbol|escapejs }}';
+    }
+  });
+})();
+</script>
+{% endif %}
 {% endblock %}

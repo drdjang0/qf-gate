@@ -108,12 +108,12 @@ class ScannerTests(TestCase):
                   "vs_median_pct": 0.0, "volume_share_pct": 100.0, "error": ""}]
         with mock.patch("market.services.scanner.public.candles", return_value=fake_candles()), \
              mock.patch("market.services.scanner.where_it_trades", return_value=where):
-            page = self.client.get(reverse("market:scanner"), {"symbol": "sol", "exchange": "binance", "days": "7"})
+            page = self.client.get(reverse("market:scanner"), {"symbol": "sol", "exchange": "binance", "days": "7", "embed": "1"})
             self.assertContains(page, "Add for monitoring")
             self.assertContains(page, "Hotspots")
             Coin.objects.create(symbol="SOL", chain="SOL", gate_currency="SOL", verified_at=dj_tz.now())
             cache.clear()
-            page = self.client.get(reverse("market:scanner"), {"symbol": "SOL", "exchange": "binance", "days": "7"})
+            page = self.client.get(reverse("market:scanner"), {"symbol": "SOL", "exchange": "binance", "days": "7", "embed": "1"})
             self.assertContains(page, "Already monitored")
         self.assertContains(self.client.get(reverse("market:scanner")), "Type a coin")
 

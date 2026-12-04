@@ -126,7 +126,7 @@ class PageTests(TestCase):
         with mock.patch("market.services.extremes.public.candles", return_value=data), \
                 mock.patch("market.services.scanner.scan", return_value={"listed": True, "stats": None}), \
                 mock.patch("market.services.scanner.where_it_trades", return_value=[]):
-            r = self.client.get(reverse("market:scanner"), {"symbol": "BTC", "hl": "24h", "tf": "1h"})
+            r = self.client.get(reverse("market:scanner"), {"symbol": "BTC", "hl": "24h", "tf": "1h", "embed": "1"})
         self.assertEqual(r.status_code, 200)
         page = r.content.decode()
         self.assertIn('class="hl-col low"', page)
